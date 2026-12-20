@@ -1,0 +1,56 @@
+// Player/parent settings. See overview.md section 7 (settings screen) and section 11 (breaks).
+// Pure: validation and helpers only; saving lives in storage.js.
+
+import presets from './presets.json' with { type: 'json' };
+import { OPERATIONS } from './questions.js';
+
+export const LEVELS = Object.keys(presets);
+export const BREAK_OPTIONS = [0, 5, 10, 15, 20]; // minutes of play before a gentle break suggestion; 0 = never
+export const CHOICE_OPTIONS = ['auto', 3, 4];
+
+export const DEFAULT_SETTINGS = Object.freeze({
+  level: 'beginner',
+  operations: ['add', 'sub'],
+  choices: 'auto', // 'auto' uses the level's default (3 for ages 5 to 6, 4 for older)
+  relaxed: false, // Relaxed Mode: the fish never pulls back
+  assist: false, // bigger hook and fish that swim toward it
+  breakMinutes: 10,
+  sound: true, // sound effects on or off
+  volume: 0.6, // 0 to 1, in steps of 0.1
+  readAloud: false, // speak each question automatically (there is always a "Hear it" button too)
+});
+
+/**
+ * Turn anything (including garbage from storage) into valid settings.
+ * Unknown or invalid fields fall back to their defaults.
+ */
+export function sanitizeSettings(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const d = DEFAULT_SETTINGS;
+  const ops = Array.isArray(r.operations) ? OPERATIONS.filter((op) => r.operations.includes(op)) : [];
+  return {
+    level: LEVELS.includes(r.level) ? r.level : d.level,
+    operations: ops.length ? ops : [...d.operations],
+    choices: CHOICE_OPTIONS.includes(r.choices) ? r.choices : d.choices,
+    relaxed: typeof r.relaxed === 'boolean' ? r.relaxed : d.relaxed,
+    assist: typeof r.assist === 'boolean' ? r.assist : d.assist,
+    breakMinutes: BREAK_OPTIONS.includes(r.breakMinutes) ? r.breakMinutes : d.breakMinutes,
+    sound: typeof r.sound === 'boolean' ? r.sound : d.sound,
+    volume: typeof r.volume === 'number' && Number.isFinite(r.volume) ? Math.round(Math.min(1, Math.max(0, r.volume)) * 10) / 10 : d.volume,
+    readAloud: typeof r.readAloud === 'boolean' ? r.readAloud : d.readAloud,
+  };
+}
+
+/** Settings in the shape createGenerator() expects. */
+export function generatorSettings(settings) {
+  return {
+    level: settings.level,
+    operations: settings.operations,
+    choices: settings.choices === 'auto' ? undefined : settings.choices,
+  };
+}
+
+/** Time for a gentle "want a break?" screen? Never interrupts a fight or a cast in progress. */
+export function shouldSuggestBreak({ playSeconds, breakMinutes, busy }) {
+  return breakMinutes > 0 && !busy && playSeconds >= breakMinutes * 60;
+}

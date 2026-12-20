@@ -6,6 +6,8 @@
   "description": "Fishing math game for kids. See overview.md for the spec.",
   "scripts": {
     "test": "node --test",
-    "simulate": "node scripts/simulate.js"
+    "simulate": "node scripts/simulate.js",
+    "questions": "node scripts/sample-questions.js",
+    "serve": "node scripts/serve.js"
   }
 }

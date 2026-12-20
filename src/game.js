@@ -1,0 +1,602 @@
+// Browser entry point: loads config, runs the game loop, handles input, and draws.
+// All game rules live in world.js, hook.js, swim.js, fight.js, fight-session.js, questions.js,
+// settings.js, collection.js and storage.js; this file only wires them to the page.
+
+import { createWorld, stepWorld, hookedFish, releaseFish, catchFish, isRoundOver } from './world.js';
+import { createSession, stepSession, chooseAnswer, isLocked, isDraining, isSessionDone } from './fight-session.js';
+import { createGenerator } from './questions.js';
+import { fishSvg, fishAnchor, fishCollider } from './fish-render.js';
+import { sceneBackgroundSvg, anglerSvg } from './scene-art.js';
+import { cameraTarget, fullView, easeCamera, viewBoxAttr } from './camera.js';
+import { sanitizeSettings, generatorSettings, shouldSuggestBreak, LEVELS } from './settings.js';
+import { recordCatch, markAllSeen, emptyCollection } from './collection.js';
+import { collectionHtml } from './collection-view.js';
+import { createStore } from './storage.js';
+import { createAudio } from './audio.js';
+import { createSpeaker, questionSpeech } from './speech.js';
+import { createRng } from './rng.js';
+
+const [roster, scene, tuning, presets] = await Promise.all([
+  fetch('./src/fish.json').then((r) => r.json()),
+  fetch('./src/scene.json').then((r) => r.json()),
+  fetch('./src/tuning.json').then((r) => r.json()),
+  fetch('./src/presets.json').then((r) => r.json()),
+]);
+
+const $ = (id) => document.getElementById(id);
+const svg = $('scene');
+const fishLayer = $('fishLayer');
+const lineLayer = $('lineLayer');
+const debugLayer = $('debugLayer');
+$('background').innerHTML = sceneBackgroundSvg(scene);
+$('angler').innerHTML = anglerSvg(scene);
+
+// --- Saved state: settings and the collection ---
+let storage = null;
+try {
+  storage = window.localStorage;
+} catch {
+  /* storage blocked: the game still works, it just will not remember anything */
+}
+const store = createStore(storage, { validSpeciesIds: roster.map((s) => s.id) });
+const saved = store.load();
+let settings = saved.settings;
+let collection = saved.collection;
+const persist = () => store.save({ settings, collection });
+
+// Sound and read-aloud. Both stay silent (and the game works fine) where the browser lacks them.
+const audio = createAudio({
+  createContext: () => new (window.AudioContext || window.webkitAudioContext)(),
+  enabled: settings.sound,
+  volume: settings.volume,
+});
+const speaker = createSpeaker({
+  synth: 'speechSynthesis' in window ? window.speechSynthesis : null,
+  makeUtterance: (text) => new SpeechSynthesisUtterance(text),
+});
+const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+const reduceMotion = () => motionQuery.matches;
+
+// Screen-reader announcements (a polite live region).
+let lastAnnouncement = '';
+function announce(text) {
+  if (!text || text === lastAnnouncement) return;
+  lastAnnouncement = text;
+  $('announcer').textContent = text;
+}
+
+// Random seed per page load, but visible so a round can be reproduced: ?seed=123
+const params = new URLSearchParams(location.search);
+const seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e9);
+const rng = createRng(seed);
+let world = newWorld();
+let session = null; // the current fight, or null
+let generator = null;
+let sessionCount = 0; // gives each fight a stable id (the session object itself is replaced every frame)
+let view = fullView(scene);
+let playSeconds = 0; // active play time since the last break suggestion
+let screen = 'menu'; // which screen is open: 'menu' | 'settings' | 'collection' | 'break' | null
+
+function newWorld() {
+  return createWorld({ roster, scene, rng, assist: settings.assist });
+}
+
+if (params.has('debug')) $('debugRow').hidden = false;
+
+// --- Screens ---
+const SCREEN_IDS = ['menu', 'settings', 'collection', 'break'];
+let screenBeforeSettings = null; // where "Done" returns to
+let focusReturn = null;
+function showScreen(name) {
+  if (name && !screen) focusReturn = document.activeElement;
+  if (name === 'collection') {
+    $('collectionBody').innerHTML = collectionHtml(collection, roster);
+    collection = markAllSeen(collection);
+    persist();
+  }
+  if (name === 'settings') syncSettingsForm();
+  screen = name;
+  for (const id of SCREEN_IDS) $(`screen-${id}`).hidden = id !== name;
+  // While a screen is open the rest of the page is inert, so keyboard focus and screen readers stay in the dialog.
+  for (const el of document.querySelectorAll('header, #status, #stage')) el.inert = Boolean(name);
+  speaker.cancel();
+  if (name) {
+    $(`screen-${name}`).querySelector('button, input, select')?.focus();
+    if (name === 'break') audio.play('chime');
+  } else if (focusReturn?.isConnected) {
+    focusReturn.focus();
+    focusReturn = null;
+  } else {
+    document.body.focus?.();
+  }
+}
+function closeScreen() {
+  showScreen(null);
+}
+function openFrom(name) {
+  // Settings and collection can be opened from the menu or from the game; "Done" goes back to where it was opened.
+  screenBeforeSettings = screen;
+  showScreen(name);
+}
+function backFromScreen() {
+  const back = screenBeforeSettings;
+  screenBeforeSettings = null;
+  if (back === 'menu') showScreen('menu');
+  else closeScreen();
+}
+
+$('menuPlay').addEventListener('click', closeScreen);
+$('menuCollection').addEventListener('click', () => openFrom('collection'));
+$('menuSettings').addEventListener('click', () => openFrom('settings'));
+$('btnMenu').addEventListener('click', () => showScreen('menu'));
+$('btnCollection').addEventListener('click', () => openFrom('collection'));
+$('btnSettings').addEventListener('click', () => openFrom('settings'));
+$('settingsDone').addEventListener('click', backFromScreen);
+$('collectionDone').addEventListener('click', backFromScreen);
+$('overlayCollection').addEventListener('click', () => openFrom('collection'));
+$('breakContinue').addEventListener('click', () => {
+  playSeconds = 0;
+  closeScreen();
+});
+$('breakDone').addEventListener('click', () => {
+  playSeconds = 0;
+  showScreen('menu');
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && (screen === 'settings' || screen === 'collection')) backFromScreen();
+});
+
+// --- Settings form ---
+function buildLevelOptions() {
+  const group = $('levelGroup');
+  for (const level of LEVELS) {
+    const p = presets[level];
+    const label = document.createElement('label');
+    label.className = 'opt';
+    label.innerHTML = `<input type="radio" name="level" value="${level}"> <span>${p.label} <small>${p.description}</small></span>`;
+    group.append(label);
+  }
+}
+buildLevelOptions();
+
+function syncSettingsForm() {
+  for (const el of document.querySelectorAll('input[name="level"]')) el.checked = el.value === settings.level;
+  for (const el of document.querySelectorAll('.set-op')) el.checked = settings.operations.includes(el.value);
+  for (const el of document.querySelectorAll('input[name="choices"]')) el.checked = el.value === String(settings.choices);
+  $('setRelaxed').checked = settings.relaxed;
+  $('setAssist').checked = settings.assist;
+  $('setBreak').value = String(settings.breakMinutes);
+  $('setSound').checked = settings.sound;
+  $('setVolume').value = String(Math.round(settings.volume * 10));
+  $('volumeText').textContent = `${Math.round(settings.volume * 100)}%`;
+  $('setReadAloud').checked = settings.readAloud;
+  $('setReadAloud').disabled = !speaker.available;
+}
+
+function applySettings(next) {
+  settings = sanitizeSettings(next);
+  world = { ...world, assist: settings.assist };
+  audio.setEnabled(settings.sound);
+  audio.setVolume(settings.volume);
+  if (!settings.readAloud) speaker.cancel();
+  persist();
+}
+
+$('screen-settings').addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.name === 'level') applySettings({ ...settings, level: t.value });
+  else if (t.classList.contains('set-op')) {
+    const ops = [...document.querySelectorAll('.set-op:checked')].map((el) => el.value);
+    if (!ops.length) t.checked = true; // always keep at least one operation
+    else applySettings({ ...settings, operations: ops });
+  } else if (t.name === 'choices') applySettings({ ...settings, choices: t.value === 'auto' ? 'auto' : Number(t.value) });
+  else if (t.id === 'setRelaxed') applySettings({ ...settings, relaxed: t.checked });
+  else if (t.id === 'setAssist') applySettings({ ...settings, assist: t.checked });
+  else if (t.id === 'setBreak') applySettings({ ...settings, breakMinutes: Number(t.value) });
+  else if (t.id === 'setSound') applySettings({ ...settings, sound: t.checked });
+  else if (t.id === 'setReadAloud') applySettings({ ...settings, readAloud: t.checked });
+});
+$('setVolume').addEventListener('input', (e) => {
+  applySettings({ ...settings, volume: Number(e.target.value) / 10 });
+  $('volumeText').textContent = `${Math.round(settings.volume * 100)}%`;
+});
+$('setVolume').addEventListener('change', () => audio.play('correct')); // a sample at the new volume
+
+$('resetProgress').addEventListener('click', () => {
+  if (!window.confirm('Forget every fish you have caught? Your settings stay.')) return;
+  collection = emptyCollection();
+  persist();
+});
+
+// --- Input ---
+let pointer = null;
+let click = false;
+function toWorld(e) {
+  const pt = svg.createSVGPoint();
+  pt.x = e.clientX;
+  pt.y = e.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  return { x: p.x, y: p.y };
+}
+svg.addEventListener('pointermove', (e) => {
+  pointer = toWorld(e);
+  keyPointer = null; // the mouse takes over from the keyboard
+});
+svg.addEventListener('pointerleave', () => (pointer = null));
+svg.addEventListener('pointerdown', (e) => {
+  pointer = toWorld(e);
+  click = true;
+});
+// Keyboard play: arrow keys steer a virtual pointer, Space casts and pulls back, 1 to 4 answer.
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+const heldArrows = new Set();
+let keyPointer = null;
+const KEY_SPEED = 320; // scene units per second
+window.addEventListener('keydown', (e) => {
+  audio.unlock();
+  if (screen || e.metaKey || e.ctrlKey || e.altKey) return;
+  const onPage = e.target === document.body || e.target === svg;
+  if (e.key in ARROWS && onPage) {
+    heldArrows.add(e.key);
+    e.preventDefault();
+    return;
+  }
+  if ((e.key === ' ' || e.key === 'Enter') && onPage) {
+    click = true;
+    e.preventDefault();
+    return;
+  }
+  const n = Number(e.key);
+  if (Number.isInteger(n) && n >= 1) answerWith(n - 1);
+});
+window.addEventListener('keyup', (e) => heldArrows.delete(e.key));
+window.addEventListener('blur', () => heldArrows.clear());
+window.addEventListener('pointerdown', () => audio.unlock());
+document.addEventListener('click', (e) => {
+  const button = e.target.closest?.('button');
+  if (button && !button.classList.contains('choice') && button.id !== 'hearIt') audio.play('click');
+});
+
+$('newPond').addEventListener('click', () => {
+  world = newWorld();
+});
+$('hearIt').addEventListener('click', () => {
+  if (session) speaker.speak(questionSpeech(session.question));
+});
+$('letgo').addEventListener('click', () => {
+  if (!session || session.result) return;
+  world = releaseFish(world);
+  endSession();
+});
+
+function answerWith(index) {
+  if (!session) return;
+  const before = session;
+  session = chooseAnswer(session, index, generator);
+  if (session.stats.correct > before.stats.correct) audio.play('correct');
+  else if (session.stats.wrong > before.stats.wrong) audio.play('wrong');
+}
+
+// --- Fight lifecycle ---
+function startSession() {
+  const fish = hookedFish(world);
+  const species = world.speciesById[fish.speciesId];
+  generator = createGenerator(generatorSettings(settings), rng);
+  session = { ...createSession({ species, tuning, relaxed: settings.relaxed, generator }), uid: ++sessionCount };
+  builtQuestion = null;
+}
+
+function endSession() {
+  speaker.cancel();
+  session = null;
+  generator = null;
+  builtQuestion = null;
+  $('panel').hidden = true;
+  $('banner').hidden = true;
+}
+
+function finishSession() {
+  if (session.result === 'caught' && hookedFish(world)) world = catchFish(world);
+  else world = releaseFish(world);
+  endSession();
+}
+
+// --- Panel and banner ---
+let builtQuestion = null;
+const ENCOURAGE = ['Nice!', 'Great!', 'Got it!', 'Yes!', 'Awesome!'];
+
+function drawPanel() {
+  const panel = $('panel');
+  panel.hidden = !session;
+  if (!session) return;
+  const q = session.question;
+  if (builtQuestion !== q) {
+    builtQuestion = q;
+    if (settings.readAloud && !screen) speaker.speak(questionSpeech(q));
+    $('question').textContent = `${q.text} = ?`;
+    $('choices').innerHTML = '';
+    q.choices.forEach((value, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'choice';
+      b.innerHTML = `<span class="key">${i + 1}</span>${value}`;
+      b.addEventListener('click', () => answerWith(i));
+      $('choices').append(b);
+    });
+  }
+  [...$('choices').children].forEach((b, i) => {
+    b.classList.toggle('locked', isLocked(session, i));
+    b.classList.toggle('hint', session.hintRemaining > 0 && i === q.correctIndex);
+    b.setAttribute('aria-disabled', isLocked(session, i) ? 'true' : 'false');
+  });
+
+  const pct = Math.round(session.fight.progress * 100);
+  $('meterFill').style.width = `${pct}%`;
+  $('meter').setAttribute('aria-valuenow', String(pct));
+  panel.classList.toggle('draining', isDraining(session));
+  panel.classList.toggle('done', Boolean(session.result));
+  panel.classList.toggle('flash-correct', session.flash?.kind === 'correct');
+  panel.classList.toggle('flash-wrong', session.flash?.kind === 'wrong');
+
+  const species = world.speciesById[session.speciesId];
+  let hint = `Reel in the ${species.name}!`;
+  if (session.result) hint = '';
+  else if (session.flash?.kind === 'correct') hint = ENCOURAGE[session.stats.correct % ENCOURAGE.length];
+  else if (session.hintRemaining > 0) hint = `Not quite: ${q.text} = ${q.answer}`;
+  else if (isDraining(session)) hint = 'The fish is pulling back...';
+  else if (session.stats.correct > 0) hint = `Keep going! (${species.name})`;
+  $('panelHint').textContent = hint;
+  announce(hint);
+  $('letgo').hidden = Boolean(session.result);
+  $('hearIt').hidden = !speaker.available || Boolean(session.result);
+}
+
+let bannerShownFor = null;
+function drawBanner() {
+  const banner = $('banner');
+  if (!session?.result) {
+    banner.hidden = true;
+    bannerShownFor = null;
+    return;
+  }
+  if (bannerShownFor === session.uid) return;
+  bannerShownFor = session.uid;
+  const species = world.speciesById[session.speciesId];
+  const caught = session.result === 'caught';
+  banner.hidden = false;
+  banner.classList.toggle('escaped', !caught);
+  if (caught) {
+    const count = collection.counts[species.id] ?? 1; // already includes this catch
+    $('bannerTitle').textContent = `You caught a ${species.name}!`;
+    $('bannerSub').textContent = count === 1 ? 'New fish!' : `You have caught ${count} ${species.name} so far.`;
+    const fish = hookedFish(world);
+    if (fish && !reduceMotion()) spawnConfetti(fish.x, fish.y);
+  } else {
+    $('bannerTitle').textContent = 'It got away!';
+    $('bannerSub').textContent = "Don't worry, it'll be back!";
+  }
+  announce(`${$('bannerTitle').textContent} ${$('bannerSub').textContent}`);
+}
+
+// Confetti burst over a world position. Uses the current view to find where that is on screen.
+const CONFETTI_COLORS = ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#D55E00', '#CC79A7'];
+function spawnConfetti(wx, wy) {
+  const left = ((wx - view.x) / view.w) * 100;
+  const top = ((wy - view.y) / view.h) * 100;
+  const layer = $('confetti');
+  for (let i = 0; i < 22; i++) {
+    const el = document.createElement('i');
+    const angle = (i / 22) * Math.PI * 2 + Math.random() * 0.4;
+    const dist = 8 + Math.random() * 14;
+    el.style.left = `${left}%`;
+    el.style.top = `${top}%`;
+    el.style.background = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
+    el.style.setProperty('--dx', `${Math.cos(angle) * dist}cqw`);
+    el.style.setProperty('--dy', `${Math.sin(angle) * dist * 0.8 + 4}cqw`);
+    el.style.setProperty('--rot', `${Math.random() * 720 - 360}deg`);
+    layer.append(el);
+    setTimeout(() => el.remove(), 1700);
+  }
+}
+
+// --- Status line and header ---
+const STATUS = {
+  idle: 'Click or press Space to cast.',
+  sinking: 'Steer the hook with the mouse or the arrow keys toward a fish. Click or press Space to pull back.',
+  rising: 'Bringing the hook back up. No harm done!',
+  hooked: 'Answer the math to reel it in! You can click an answer or press 1, 2, 3 or 4.',
+};
+let lastHeader = '';
+function updateStatus() {
+  $('statusText').textContent = STATUS[world.hook.phase] ?? '';
+  const counts = {};
+  for (const id of world.caught) counts[id] = (counts[id] ?? 0) + 1;
+  const text = world.caught.length
+    ? 'This round: ' + Object.entries(counts).map(([id, c]) => `${world.speciesById[id].name} x${c}`).join(', ')
+    : 'This round: nothing yet';
+  const unseen = collection.unseen.length;
+  const header = `${text}|${unseen}`;
+  if (header !== lastHeader) {
+    lastHeader = header;
+    $('caught').textContent = text;
+    $('newBadge').hidden = unseen === 0;
+    $('newBadge').textContent = String(unseen);
+  }
+}
+
+// --- Drawing the world ---
+const fishEls = new Map(); // uid -> { g, key }
+function drawFish() {
+  const seen = new Set();
+  for (const f of world.fish) {
+    seen.add(f.uid);
+    const species = world.speciesById[f.speciesId];
+    let entry = fishEls.get(f.uid);
+    if (!entry) {
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      fishLayer.append(g);
+      entry = { g, key: '' };
+      fishEls.set(f.uid, entry);
+    }
+    const flip = f.dir < 0;
+    // Re-render the picture ~15 times a second (tail wag); move it every frame. Hooked fish thrash faster.
+    const tick = Math.floor(world.time * (f.state === 'hooked' ? 30 : 15));
+    const key = `${tick}:${flip}`;
+    if (key !== entry.key) {
+      entry.g.innerHTML = fishSvg(species, { time: world.time, flip, pxPerUnit: scene.pxPerUnit });
+      entry.key = key;
+    }
+    let { x, y } = f;
+    if (f.state === 'hooked' && session?.result === 'caught' && !reduceMotion()) {
+      // Celebration: the fish leaps out of the water.
+      const t = 1 - session.resultRemaining / session.ui.resultSeconds;
+      y -= Math.sin(Math.min(1, t / 0.55) * Math.PI) * 70;
+    }
+    const a = fishAnchor(species, { flip, pxPerUnit: scene.pxPerUnit });
+    entry.g.setAttribute('transform', `translate(${(x - a.x).toFixed(1)} ${(y - a.y).toFixed(1)})`);
+  }
+  for (const [uid, entry] of fishEls) {
+    if (!seen.has(uid)) {
+      entry.g.remove();
+      fishEls.delete(uid);
+    }
+  }
+}
+
+function drawHook() {
+  const tip = scene.hook.rodTip;
+  const h = world.hook;
+  const dist = Math.hypot(h.x - tip.x, h.y - tip.y);
+  // The line is taut during a fight and a little slack otherwise.
+  const sag = h.phase === 'hooked' ? 2 : Math.min(24, dist * 0.06);
+  const mx = (tip.x + h.x) / 2;
+  const my = (tip.y + h.y) / 2 + sag;
+  lineLayer.innerHTML =
+    `<path d="M ${tip.x} ${tip.y} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${h.x.toFixed(1)} ${h.y.toFixed(1)}" fill="none" stroke="#f4fbff" stroke-width="1.6" opacity="0.9"/>` +
+    `<g transform="translate(${h.x.toFixed(1)} ${h.y.toFixed(1)})"><circle r="3" fill="none" stroke="#f4fbff" stroke-width="1.8"/>` +
+    `<path d="M 0 3 L 0 11 Q 0 18 -7 16 Q -10 15 -9 11" fill="none" stroke="#dfe7ec" stroke-width="2.4" stroke-linecap="round"/></g>`;
+}
+
+function drawDebug() {
+  if (!$('hitboxes').checked) {
+    debugLayer.innerHTML = '';
+    return;
+  }
+  const parts = [];
+  const r = scene.bite.hookRadius * (world.assist ? scene.bite.assistMult : 1);
+  for (const f of world.fish) {
+    const c = fishCollider(world.speciesById[f.speciesId], { pxPerUnit: scene.pxPerUnit });
+    parts.push(`<ellipse cx="${f.x.toFixed(1)}" cy="${f.y.toFixed(1)}" rx="${c.halfW + r}" ry="${c.halfH + r}" fill="rgba(255,80,80,0.12)" stroke="#ff5050" stroke-width="1"/>`);
+  }
+  const m = scene.magnet.radius * (world.assist ? scene.magnet.assistRadiusMult : 1);
+  parts.push(`<circle cx="${world.hook.x.toFixed(1)}" cy="${world.hook.y.toFixed(1)}" r="${m}" fill="none" stroke="#ffd166" stroke-dasharray="6 6"/>`);
+  parts.push(`<circle cx="${world.hook.x.toFixed(1)}" cy="${world.hook.y.toFixed(1)}" r="${r}" fill="rgba(255,209,102,0.25)" stroke="#ffd166"/>`);
+  debugLayer.innerHTML = parts.join('');
+}
+
+function drawCamera(dt) {
+  let target = fullView(scene);
+  if (session && !reduceMotion()) {
+    const tip = scene.hook.rodTip;
+    const h = world.hook;
+    // Focus mostly on the fish, a little toward the angler, so the line stays in view.
+    const focus = { x: h.x + (tip.x - h.x) * 0.2, y: h.y + (tip.y - h.y) * 0.2 };
+    target = cameraTarget(scene, focus, scene.fight.zoom, scene.fight.cameraLift);
+  }
+  view = easeCamera(view, target, dt, scene.fight.cameraRate);
+  svg.setAttribute('viewBox', viewBoxAttr(view));
+}
+
+let lastOverShown = false;
+function drawOverlay() {
+  const over = isRoundOver(world) && !session;
+  $('overlay').classList.toggle('show', over);
+  if (over && !lastOverShown) {
+    const counts = {};
+    for (const id of world.caught) counts[id] = (counts[id] ?? 0) + 1;
+    const list = Object.entries(counts).map(([id, c]) => `${world.speciesById[id].name} x${c}`).join(', ');
+    $('overlaySummary').textContent = world.caught.length ? `You caught ${world.caught.length} fish: ${list}. Great fishing!` : 'Great fishing!';
+  }
+  lastOverShown = over;
+}
+
+// --- Loop ---
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+
+  // A fight is never ticking behind a screen. The main menu lets the pond swim on by itself when nobody is fishing.
+  const ambient = screen === 'menu' && !session;
+  if (!screen || ambient) {
+    const live = !screen;
+    const fight = live && session ? { progress: session.fight.progress, startProgress: session.params.startProgress } : null;
+    if (live && heldArrows.size) {
+      keyPointer ??= { x: world.hook.x, y: Math.max(world.hook.y, scene.surfaceY + 20) };
+      for (const key of heldArrows) {
+        keyPointer.x = Math.min(scene.width, Math.max(0, keyPointer.x + ARROWS[key][0] * KEY_SPEED * dt));
+        keyPointer.y = Math.min(scene.height, Math.max(0, keyPointer.y + ARROWS[key][1] * KEY_SPEED * dt));
+      }
+      pointer = keyPointer;
+    }
+    const phaseBefore = world.hook.phase;
+    world = stepWorld(world, live ? { pointer, click, fight } : { pointer: null, click: false, fight: null }, dt, rng);
+    click = false;
+    if (live && phaseBefore === 'idle' && world.hook.phase === 'sinking') audio.play('cast');
+    if (live && phaseBefore === 'sinking' && world.hook.phase === 'hooked') audio.play('bite');
+
+    if (live) {
+      if (world.hook.phase === 'hooked' && !session) startSession();
+      if (session) {
+        session = stepSession(session, dt);
+        // The moment a fight ends: record a catch right away (so a closed tab cannot lose it) and play its sound.
+        if (session.result && !session.handled) {
+          session = { ...session, handled: true };
+          if (session.result === 'caught') {
+            const first = !collection.counts[session.speciesId];
+            collection = recordCatch(collection, session.speciesId);
+            persist();
+            audio.play('catch');
+            if (first) setTimeout(() => audio.play('newFish'), 650);
+          } else {
+            audio.play('escape');
+          }
+        }
+        if (isSessionDone(session)) finishSession();
+      }
+      playSeconds += dt;
+      const busy = Boolean(session) || world.hook.phase !== 'idle';
+      if (shouldSuggestBreak({ playSeconds, breakMinutes: settings.breakMinutes, busy })) {
+        $('breakText').textContent = `You have been fishing for about ${Math.round(playSeconds / 60)} minutes. Time to stretch and rest your eyes?`;
+        showScreen('break');
+      }
+    }
+  }
+  click = false;
+
+  drawFish();
+  drawHook();
+  drawDebug();
+  drawCamera(dt);
+  drawPanel();
+  drawBanner();
+  updateStatus();
+  drawOverlay();
+  requestAnimationFrame(frame);
+}
+showScreen('menu');
+requestAnimationFrame(frame);
+
+// Handy for debugging in the browser console.
+window.__game = {
+  get world() { return world; },
+  set world(w) { world = w; },
+  get session() { return session; },
+  set session(s) { session = s; },
+  get settings() { return settings; },
+  get collection() { return collection; },
+  get screen() { return screen; },
+  set playSeconds(v) { playSeconds = v; },
+  answerWith,
+  seed,
+};

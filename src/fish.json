@@ -1,0 +1,158 @@
+[
+  {
+    "id": "minnow",
+    "name": "Minnow",
+    "rarity": "common",
+    "sizeClass": "small",
+    "size": 0.7,
+    "locations": ["pond"],
+    "depthRange": [0.1, 0.35],
+    "swim": { "speed": 55, "pattern": "sine" },
+    "fight": {},
+    "look": {
+      "bodyRatio": 3.4,
+      "tail": "forked",
+      "dorsal": "smooth",
+      "pattern": "lateral",
+      "colors": { "body": "#A9CCE3", "accent": "#0072B2", "belly": "#F4F8FB" }
+    },
+    "sprite": null
+  },
+  {
+    "id": "bluegill",
+    "name": "Bluegill",
+    "rarity": "common",
+    "sizeClass": "small",
+    "size": 1.0,
+    "locations": ["pond"],
+    "depthRange": [0.2, 0.5],
+    "swim": { "speed": 40, "pattern": "drift" },
+    "fight": {},
+    "look": {
+      "bodyRatio": 1.45,
+      "tail": "round",
+      "dorsal": "spiny",
+      "pattern": "none",
+      "gillSpot": true,
+      "colors": { "body": "#009E73", "accent": "#005F45", "belly": "#F5B94A", "fin": "#7BC9A8" }
+    },
+    "sprite": null
+  },
+  {
+    "id": "perch",
+    "name": "Perch",
+    "rarity": "common",
+    "sizeClass": "medium",
+    "size": 1.25,
+    "locations": ["pond"],
+    "depthRange": [0.35, 0.65],
+    "swim": { "speed": 45, "pattern": "drift" },
+    "fight": {},
+    "look": {
+      "bodyRatio": 2.3,
+      "tail": "forked",
+      "dorsal": "spiny",
+      "pattern": "stripes",
+      "colors": { "body": "#D9C84A", "accent": "#4A4220", "belly": "#FFF4C2", "fin": "#D55E00" }
+    },
+    "sprite": null
+  },
+  {
+    "id": "trout",
+    "name": "Trout",
+    "rarity": "uncommon",
+    "sizeClass": "medium",
+    "size": 1.45,
+    "locations": ["pond"],
+    "depthRange": [0.4, 0.7],
+    "swim": { "speed": 55, "pattern": "sine" },
+    "fight": {},
+    "look": {
+      "bodyRatio": 3.0,
+      "tail": "forked",
+      "dorsal": "smooth",
+      "pattern": "spots",
+      "colors": { "body": "#6FAE8C", "accent": "#7A2E0B", "belly": "#F6EDD2", "fin": "#D55E00" }
+    },
+    "sprite": null
+  },
+  {
+    "id": "catfish",
+    "name": "Catfish",
+    "rarity": "uncommon",
+    "sizeClass": "medium",
+    "size": 1.5,
+    "locations": ["pond"],
+    "depthRange": [0.7, 0.95],
+    "swim": { "speed": 30, "pattern": "drift" },
+    "fight": {},
+    "look": {
+      "bodyRatio": 2.6,
+      "tail": "round",
+      "dorsal": "smooth",
+      "pattern": "none",
+      "whiskers": true,
+      "colors": { "body": "#8C7B6B", "accent": "#5A4A3B", "belly": "#DCD2C4" }
+    },
+    "sprite": null
+  },
+  {
+    "id": "bass",
+    "name": "Bass",
+    "rarity": "uncommon",
+    "sizeClass": "large",
+    "size": 1.85,
+    "locations": ["pond"],
+    "depthRange": [0.5, 0.8],
+    "swim": { "speed": 50, "pattern": "sine" },
+    "fight": {},
+    "look": {
+      "bodyRatio": 2.7,
+      "tail": "forked",
+      "dorsal": "spiny",
+      "pattern": "lateral",
+      "colors": { "body": "#4C9F70", "accent": "#1F4D36", "belly": "#E8F3E3" }
+    },
+    "sprite": null
+  },
+  {
+    "id": "pike",
+    "name": "Pike",
+    "rarity": "rare",
+    "sizeClass": "large",
+    "size": 2.1,
+    "locations": ["pond"],
+    "depthRange": [0.55, 0.85],
+    "swim": { "speed": 70, "pattern": "dart" },
+    "fight": {},
+    "look": {
+      "bodyRatio": 4.4,
+      "tail": "pointed",
+      "dorsal": "long",
+      "pattern": "mottled",
+      "colors": { "body": "#3F7D58", "accent": "#E7D96B", "belly": "#EEF1D8" }
+    },
+    "sprite": null
+  },
+  {
+    "id": "koi",
+    "name": "Golden Koi",
+    "rarity": "rare",
+    "sizeClass": "large",
+    "size": 2.0,
+    "locations": ["pond"],
+    "depthRange": [0.3, 0.6],
+    "swim": { "speed": 60, "pattern": "sine" },
+    "fight": {},
+    "look": {
+      "bodyRatio": 2.5,
+      "tail": "round",
+      "tailSize": 1.25,
+      "dorsal": "smooth",
+      "pattern": "mottled",
+      "whiskers": true,
+      "colors": { "body": "#F7F3E8", "accent": "#E69F00", "belly": "#FFFFFF", "fin": "#FBE3A6" }
+    },
+    "sprite": null
+  }
+]

@@ -10,5 +10,10 @@
     "small": { "pullMult": 1.0, "drainMult": 1.0, "graceSeconds": 6 },
     "medium": { "pullMult": 0.85, "drainMult": 1.1, "graceSeconds": 5 },
     "large": { "pullMult": 0.7, "drainMult": 1.25, "graceSeconds": 4 }
+  },
+  "ui": {
+    "hintSeconds": 1.5,
+    "flashSeconds": 0.7,
+    "resultSeconds": 2.6
   }
 }

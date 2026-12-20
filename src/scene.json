@@ -1,0 +1,27 @@
+{
+  "width": 1000,
+  "height": 600,
+  "surfaceY": 130,
+  "floorY": 560,
+  "waterMarginTop": 40,
+  "waterMarginBottom": 50,
+  "pxPerUnit": 0.8,
+  "fishCount": 10,
+  "rarityWeights": { "common": 5, "uncommon": 3, "rare": 1 },
+  "maxPerSpecies": { "common": 3, "uncommon": 2, "rare": 1 },
+  "hook": {
+    "rodTip": { "x": 300, "y": 50 },
+    "home": { "x": 300, "y": 90 },
+    "easeRate": 4,
+    "maxSpeedX": 260,
+    "maxSinkSpeed": 140,
+    "maxRiseSpeed": 180,
+    "homeSpeed": 280,
+    "floorMargin": 14,
+    "edgeMargin": 12
+  },
+  "bite": { "hookRadius": 14, "assistMult": 1.8 },
+  "magnet": { "radius": 120, "speed": 35, "assistRadiusMult": 1.6, "assistSpeedMult": 2 },
+  "swim": { "edgeMargin": 20, "releaseIgnoreSeconds": 3, "fleeSeconds": 1.2 },
+  "fight": { "topOffset": 6, "floorClearance": 24, "pullToAnglerFraction": 0.5, "zoom": 1.3, "cameraLift": 0.1, "cameraRate": 3 }
+}
