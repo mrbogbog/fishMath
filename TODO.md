@@ -1,71 +1,122 @@
 # TODO
 
-Everything below was discussed or is in the original spec ([overview.md](overview.md)) and has **not** been built yet. Items are grouped by theme, with a rough priority within each group (top is first).
+Everything here was discussed or is in the original spec ([overview.md](overview.md)) and is **not built yet**. Work is grouped into **stages** that make sense to build and test together. Do them roughly in order; each stage ends with a checkpoint (something you can play or test) before the next begins. See [STYLE.md](STYLE.md) for the visual rules.
 
-## Before showing it to children
+## Done so far
 
-- [ ] **Playtest and tune the fight.** The numbers in `src/tuning.json` come from a simulator with an assumed player. Watch real 5 to 8 year olds, then adjust grace time, drain, pull per answer and start progress. Watch especially for fights that drag near the break-even point (50 seconds or more) and for slow players losing large fish quickly.
-- [ ] **Test on real devices and tools.** Real sound output and speech voices, a screen reader, the operating system's reduced-motion setting, and a range of window sizes. These were verified by code and tests only.
-- [ ] **Confirm the remaining open questions** from the spec: round-end behavior (currently: the round ends when the pond is empty, then "New pond"), whether the character needs idle and reel animations (currently a static drawing), and final fish names and stats.
-- [ ] **Pause when the tab is hidden.** The game caps each frame at 50 ms, so it slows down rather than jumping, but a fight can still run while the tab is in the background.
+- Milestones 1 to 7 of the spec: fight model, questions, fish and roster, world and hook, settings, collection, sound and speech, accessibility checks.
+- Arcade Pop style applied to the interface, scene, angler, fish and collection (tester vote, [STYLE.md](STYLE.md)).
+- Fish size setting (default 60%), static fish spots, upright math text.
+- Responsive stage: the art, the fish and the hook use the whole window; the camera follows the window's shape.
 
-## Visual design (in progress)
+---
 
-- [x] **Collect tester votes** and write `STYLE.md`. Result: Arcade Pop for the interface, character and fish ([STYLE.md](STYLE.md)).
-- [x] **Apply Arcade Pop to the game:** interface, dock and angler, fish, and collection are restyled (`src/art.js`, `src/scene-art.js`, `index.html`). The scene uses a first-pass saturated palette with hard color bands.
-- [ ] **Review the scene palette** (currently saturated; alternative: calmer water with matching outlines and light bands); see STYLE.md.
-- [ ] **Scene lighting layer** over the whole scene: depth tint that darkens and cools with depth, light rays, soft bloom, vignette, and caustics near the surface.
-- [ ] **Raster fish sprites** (WebP, side view, transparent, facing right) loaded through the `sprite` field, if the chosen style needs them. Needs a consistent source (commissioned or a style-locked image tool), plus a small script to trim, resize and convert them.
-- [ ] **Painted backgrounds and menu art** as layered WebP (2 to 4 parallax layers), with 1x and 2x sizes for phones.
-- [ ] **Fish renderer rework for richer art:** the game rebuilds each fish's SVG text about 15 times a second; detailed fish need to be built once and animated by moving parts, or drawn on a canvas.
-- [ ] **Layered character with customization:** slots (hair, hat, coat, boots, pants, rod) with shared anchor points, palette choices for skin, hair and eyes, a customization screen, and saving item ids in the settings.
-- [ ] **Responsive stage:** fill the whole window instead of keeping a fixed 5:3 shape with empty bars. Extend the sky, water and seabed art past the edges, and adapt the camera to the window's aspect ratio.
-- [ ] **Mobile:** drag-to-steer with the hook held above the finger, 48 px minimum touch targets, the question panel moved to the bottom (thumb zone) in portrait, a taller pond for portrait, safe-area insets, and testing audio and speech unlock on iOS.
+## Stage 1: Housekeeping and hosting
 
-## Platform
+Small, low-risk, and unblocks sharing the game with testers.
 
-- [ ] **Touch and tablet support** (the stated next target after the mouse proof of concept): touch steering, larger hit areas, a phone and tablet layout for the question panel.
-- [ ] **TypeScript and a bundler.** The stack was never confirmed. The code is plain JavaScript with JSDoc, so moving to TypeScript and Vite is a mechanical change, worth doing before the codebase grows.
-- [ ] **Continuous integration and linting.** There is no CI, no linter and no formatter yet.
+- [ ] **`.gitignore`** for `.DS_Store` and the `.claude/.cc-writes` cache folder.
+- [ ] **Host on GitHub Pages:** change `presets.json` to `presets.js` (the `import ... with { type: 'json' }` syntax needs a very recent browser), add `.nojekyll`, add a deploy workflow, and add a README section.
+- [ ] **Continuous integration** running `node --test` on every push, plus a linter and formatter.
+- [ ] **Decide on TypeScript and a bundler.** The code is plain JavaScript with JSDoc, so moving later is mechanical but gets harder as the codebase grows.
+- [ ] **Remove or document development leftovers:** the `hitboxes` debug option and `window.__game`.
+- [ ] **Pause when the tab is hidden.** Frames are capped at 50 ms, but a fight can still run in a background tab.
 
-## Gameplay
+**Checkpoint:** testers open a public link; CI is green.
 
-- [ ] **"Tap a fish to send the hook to it"** option for the youngest players. Decided against for now, kept for later.
-- [ ] **Bite-timing tap** (decided against: the bite stays automatic).
-- [ ] **Bigger fish draw harder questions** from the top of the chosen range, without ever leaving the range. Decided against for now.
-- [ ] **Fish respawn or longer rounds.** Today a round is about 10 fish with no respawn. The count may need adjusting once there is playtest data.
-- [ ] **Parent override of timer sensitivity** (grace time and drain) in settings, separate from Relaxed Mode.
-- [ ] **Custom number ranges** instead of only the four presets.
-- [ ] **Mixed-operation mode unlocked after practicing each operation.** Operations can be mixed freely in settings today.
+## Stage 2: Fight pop-up and first-run experience
+
+All of this touches the same panel and the main screen, so build it together.
+
+- [ ] **More prominent fishing pop-up.** Replace the small strip at the top with a larger, central pop-up for the question, answers and progress meter, easier to see and tap, while keeping the fish and line visible.
+- [ ] **A first-run hint** or tutorial for the very first cast.
+- [ ] **Read answer choices aloud**, not only the question.
 - [ ] **Streak celebrations** for several correct answers in a row (only a short "Nice!" appears now).
 - [ ] **Escape animation:** the spec says the fish "waves and swims off". Today it dives, then swims away fast.
-- [ ] **Per-fish fight overrides.** The mechanism exists, but every species uses its size-class values. Make rare fish more distinct (deeper, longer to reach, different pacing).
-- [ ] **Fish do not collide or avoid each other.** They can overlap on screen.
+- [ ] **Idle and reel animations for the angler** (open question from the spec; the character is a static drawing now).
 
-## Learning and data
+**Checkpoint:** play a full round on desktop and confirm the question is easy to read and answer at a glance.
+
+## Stage 3: Playtest and tuning
+
+Do this on the Stage 2 version, because the pop-up changes how the fight feels.
+
+- [ ] **Playtest and tune the fight.** The numbers in `src/tuning.json` come from a simulator with an assumed player. Watch real 5 to 8 year olds, then adjust grace time, drain, pull per answer and start progress. Watch for fights that drag near the break-even point (50 seconds or more) and for slow players losing large fish quickly.
+- [ ] **Test on real devices and tools:** real sound output and speech voices, a screen reader, the operating system's reduced-motion setting, and a range of window sizes.
+- [ ] **Confirm the remaining open questions** from the spec: round-end behavior (today the round ends when the pond is empty, then "New pond"), and final fish names and stats.
+- [ ] **Parent override of timer sensitivity** (grace time and drain) in settings, separate from Relaxed Mode.
+- [ ] **Custom number ranges** instead of only the four presets.
+- [ ] **Per-fish fight overrides.** The mechanism exists, but every species uses its size-class values. Make rare fish more distinct (deeper, longer to reach, different pacing).
+- [ ] **Fish respawn or longer rounds**, and **fish avoiding each other** (they overlap today). Adjust once there is playtest data.
+
+**Checkpoint:** tuned numbers written back into `tuning.json` and the simulator, with notes on what testers did.
+
+## Stage 4: Mobile and touch
+
+Needs the Stage 2 pop-up (it is the thumb-zone panel) and benefits from Stage 3 tuning.
+
+- [ ] **Touch steering:** drag with the hook held above the finger, tap to cast.
+- [ ] **48 px minimum touch targets** and larger hit areas.
+- [ ] **Portrait layout:** a taller pond, the question pop-up in the lower half (thumb zone), safe-area insets. The stage already supports window shapes down to 3:4; extend that for phones.
+- [ ] **Phone and tablet layouts** for menus, settings and the collection.
+- [ ] **Audio and speech unlock on iOS**, and a performance pass on low-end phones.
+- [ ] **Real-device testing** on at least one iPhone, one Android phone and one tablet.
+
+**Checkpoint:** a child can play a whole round on a phone and a tablet.
+
+## Stage 5: Profiles and saving
+
+Do this before progression, so stars and cosmetics have somewhere to live.
+
+- [ ] **Three profiles**, each saving its own fish collection, progress and character look. Profile picker on the main menu; rename and reset per profile.
+- [ ] **Per-profile storage** with a migration that turns today's single save into profile 1.
+- [ ] **Parent-only areas** (settings and reset) kept separate from the child's profile picker.
+- [ ] **Progress and stats view** for parents and teachers: what a child struggles with, practice time. (Fuller data comes from Stage 8.)
+
+**Checkpoint:** three children share one device and each keeps their own collection.
+
+## Stage 6: Character customization and progression
+
+Build the layered character first; stars and unlocks sit on top of it.
+
+- [ ] **Layered character with customization:** slots for hair, hat, coat, boots, pants and rod with shared anchor points; palette choices for skin, hair and eye color; a customization screen; item ids saved in the profile.
+- [ ] **Progression:** catching fish gives stars; more stars unlock cosmetics. Cosmetics never change gameplay, and unlocks never depend on math performance.
+- [ ] **Cosmetics content:** outfits and hats, rod and reel skins, bobber styles, boat or dock designs.
+- [ ] **The aquarium:** display caught fish and decorations.
+
+**Checkpoint:** a child earns stars, unlocks a hat, and sees it on the dock the next day.
+
+## Stage 7: Visual polish
+
+Pick the order after seeing the game on real screens; none of it blocks the stages above.
+
+- [ ] **Review the scene palette** (currently saturated; alternative: calmer water with matching outlines and light bands).
+- [ ] **Scene lighting layer:** depth tint that darkens and cools with depth, light rays, soft bloom, vignette, caustics near the surface.
+- [ ] **Fish renderer rework for richer art:** fish SVG text is rebuilt about 12 times a second per picture. Detailed fish need to be built once and animated by moving parts, or drawn on a canvas.
+- [ ] **Raster fish sprites** (WebP, side view, transparent, facing right) loaded through the `sprite` field, if the chosen style needs them. Needs a consistent source (commissioned or a style-locked image tool) and a small script to trim, resize and convert.
+- [ ] **Painted backgrounds and menu art** as layered WebP (2 to 4 parallax layers) with 1x and 2x sizes for phones.
+- [ ] **Seabed decoration across the full width** (rocks and reeds now sit only in the original play area).
+
+## Stage 8: Learning depth
 
 - [ ] **Adaptive difficulty:** track accuracy and response time per fact, resurface missed facts, aim for about 80% success, and adjust pacing before changing the math range.
-- [ ] **User profiles** for a shared family device, with per-child settings and collections.
-- [ ] **Progress and stats views** for parents and teachers (what the child struggles with, practice time).
-- [ ] **Read answer choices aloud**, not only the question.
+- [ ] **Mixed-operation mode unlocked after practicing each operation** (operations can be mixed freely today).
+- [ ] **Per-child stats** feeding the Stage 5 progress view.
 
-## Content and progression
+## Stage 9: Content and longer-term
 
 - [ ] **More locations** (river, lake, ocean, and so on) with different fish pools, water color, time of day, weather and swim layouts. Check that no location makes catches easier.
-- [ ] **A location select screen**, and **unlock rules** (by total catches or collection completion, never by math performance). All locations are meant to be unlocked at first.
+- [ ] **A location select screen** and **unlock rules** (by total catches or collection completion, never by math performance). All locations are unlocked at first.
 - [ ] **More species** and a fuller rarity system (rarity tiers in the collection book, "new fish!" moments beyond the first catch).
-- [ ] **Cosmetics:** outfits and hats, rod and reel skins, bobber styles, boat or dock designs. Nothing may change gameplay.
-- [ ] **The aquarium:** display caught fish and decorations.
-- [ ] **External art:** swap procedural fish for image assets (CC0 packs, commissioned art, or generated backgrounds) through the existing `sprite` field, if the procedural look is not enough.
-
-## Audio
-
-- [ ] **Background music and water ambience** (only short effects exist, no loops).
-- [ ] **Separate volume controls** for effects, music and speech.
-
-## Polish and housekeeping
-
-- [ ] **A `.gitignore`** for `.DS_Store` and the `.claude/.cc-writes` cache folder.
-- [ ] **Remove or document leftovers:** the `hitboxes` debug option and `window.__game` are for development only.
-- [ ] **A first-run hint** or tutorial for the very first cast.
+- [ ] **Background music and water ambience**, and **separate volume controls** for effects, music and speech.
+- [ ] **Phonics and sight words game mode (longer term):** a second mode that reuses the fishing loop with reading questions in place of math (letter sounds, blending, sight words). Needs a question-source interface so the fight code does not care about the subject.
 - [ ] **Localization.** All text and read-aloud are English only.
+- [ ] **External art:** swap procedural fish for image assets (CC0 packs, commissioned art, or generated backgrounds) through the `sprite` field, if the procedural look is not enough.
+
+---
+
+## Decided against (for now)
+
+- **"Tap a fish to send the hook to it"** option for the youngest players.
+- **Bite-timing tap** (the bite stays automatic).
+- **Bigger fish draw harder questions** (difficulty comes from answer time, not harder math).

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import scene from '../src/scene.json' with { type: 'json' };
-import { fullView, cameraTarget, easeCamera, viewBoxAttr } from '../src/camera.js';
+import { fullView, cameraTarget, easeCamera, viewBoxAttr, playRange } from '../src/camera.js';
 
 const inside = (v) => v.x >= -1e-9 && v.y >= -1e-9 && v.x + v.w <= scene.width + 1e-9 && v.y + v.h <= scene.height + 1e-9;
 const aspect = (v) => v.w / v.h;
@@ -63,4 +63,32 @@ test('easing is frame-rate independent', () => {
 
 test('viewBox text has four numbers', () => {
   assert.match(viewBoxAttr(cameraTarget(scene, { x: 500, y: 300 }, 1.3)), /^-?\d+(\.\d+)? -?\d+(\.\d+)? \d+(\.\d+)? \d+(\.\d+)?$/);
+});
+
+test('a wider window shows more at the sides, a taller one more above; the play area always fits', () => {
+  const wide = fullView(scene, 2.4);
+  assert.ok(wide.x < 0 && wide.x + wide.w > scene.width && wide.h === scene.height);
+  assert.ok(Math.abs(wide.w / wide.h - 2.4) < 1e-9);
+  const tall = fullView(scene, 1);
+  assert.ok(tall.y < 0 && tall.y + tall.h === scene.height && tall.w === scene.width);
+  assert.ok(Math.abs(tall.w / tall.h - 1) < 1e-9);
+});
+
+test('extreme window shapes are limited', () => {
+  assert.equal(fullView(scene, 50).w / fullView(scene, 50).h, 3);
+  assert.equal(fullView(scene, 0.01).w / fullView(scene, 0.01).h, 0.75);
+});
+
+test('a zoomed camera keeps the window shape and stays inside the full view', () => {
+  const full = fullView(scene, 2);
+  for (const focus of [{ x: 0, y: 0 }, { x: 500, y: 300 }, { x: 1000, y: 600 }]) {
+    const v = cameraTarget(scene, focus, 1.3, 0.1, 2);
+    assert.ok(Math.abs(v.w / v.h - 2) < 1e-9);
+    assert.ok(v.x >= full.x - 1e-9 && v.y >= full.y - 1e-9 && v.x + v.w <= full.x + full.w + 1e-9 && v.y + v.h <= full.y + full.h + 1e-9);
+  }
+});
+
+test('the play range is the play area unless the game widens it', () => {
+  assert.deepEqual(playRange(scene), { min: 0, max: scene.width });
+  assert.deepEqual(playRange({ ...scene, playX: { min: -200, max: 1200 } }), { min: -200, max: 1200 });
 });

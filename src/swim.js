@@ -6,6 +6,7 @@
 //   dart   slow cruising punctuated by short bursts (rare species)
 
 import { fishCollider } from './fish-render.js';
+import { playRange } from './camera.js';
 
 const TWO_PI = Math.PI * 2;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -26,7 +27,8 @@ export function depthToY(scene, depth) {
 /** Horizontal limits for a fish's center, leaving room for its tail. */
 export function swimBounds(scene, species) {
   const room = fishCollider(species, { pxPerUnit: scene.pxPerUnit }).halfW * 1.45;
-  return { minX: scene.swim.edgeMargin + room, maxX: scene.width - scene.swim.edgeMargin - room };
+  const r = playRange(scene);
+  return { minX: r.min + scene.swim.edgeMargin + room, maxX: r.max - scene.swim.edgeMargin - room };
 }
 
 /** Create one swimming fish of the given species at a random spot in its depth range. */

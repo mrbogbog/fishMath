@@ -8,7 +8,7 @@ import { createGenerator } from './questions.js';
 import { fishAnchor, fishCollider } from './fish-render.js';
 import { fishStyledSvg, FISH_PAD } from './art.js';
 import { sceneBackgroundSvg, anglerSvg } from './scene-art.js';
-import { cameraTarget, fullView, easeCamera, viewBoxAttr } from './camera.js';
+import { cameraTarget, fullView, easeCamera, viewBoxAttr, playRange } from './camera.js';
 import { sanitizeSettings, generatorSettings, shouldSuggestBreak, LEVELS } from './settings.js';
 import { recordCatch, markAllSeen, emptyCollection } from './collection.js';
 import { collectionHtml } from './collection-view.js';
@@ -42,6 +42,19 @@ try {
 const store = createStore(storage, { validSpeciesIds: roster.map((s) => s.id) });
 const saved = store.load();
 let settings = saved.settings;
+
+// Fish size: scene.pxPerUnit is shared with the world, so changing it resizes every fish at once.
+const BASE_PX_PER_UNIT = scene.pxPerUnit;
+const pictureCache = new Map(); // drawn fish pictures by species, direction and wag frame
+const fishEls = new Map(); // uid -> { g, key }
+function applyFishScale() {
+  const px = BASE_PX_PER_UNIT * settings.fishScale;
+  if (scene.pxPerUnit === px) return;
+  scene.pxPerUnit = px;
+  pictureCache.clear();
+  for (const entry of fishEls.values()) entry.key = ''; // redraw at the new size
+}
+applyFishScale();
 let collection = saved.collection;
 const persist = () => store.save({ settings, collection });
 
@@ -70,11 +83,23 @@ function announce(text) {
 const params = new URLSearchParams(location.search);
 const seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e9);
 const rng = createRng(seed);
+// The window's shape (width / height). The scene art reaches past the play area, so any shape is filled,
+// and fish and the hook may use the whole visible width.
+const stageEl = $('stage');
+let aspect = scene.width / scene.height;
+function measureStage() {
+  const r = stageEl.getBoundingClientRect();
+  if (r.width > 0 && r.height > 0) aspect = r.width / r.height;
+  const full = fullView(scene, aspect);
+  scene.playX = { min: full.x, max: full.x + full.w };
+}
+measureStage();
+new ResizeObserver(measureStage).observe(stageEl);
 let world = newWorld();
 let session = null; // the current fight, or null
 let generator = null;
 let sessionCount = 0; // gives each fight a stable id (the session object itself is replaced every frame)
-let view = fullView(scene);
+let view = fullView(scene, aspect);
 let playSeconds = 0; // active play time since the last break suggestion
 let screen = 'menu'; // which screen is open: 'menu' | 'settings' | 'collection' | 'break' | null
 
@@ -170,12 +195,15 @@ function syncSettingsForm() {
   $('setSound').checked = settings.sound;
   $('setVolume').value = String(Math.round(settings.volume * 10));
   $('volumeText').textContent = `${Math.round(settings.volume * 100)}%`;
+  $('setFishScale').value = String(Math.round(settings.fishScale * 100));
+  $('fishScaleText').textContent = `${Math.round(settings.fishScale * 100)}%`;
   $('setReadAloud').checked = settings.readAloud;
   $('setReadAloud').disabled = !speaker.available;
 }
 
 function applySettings(next) {
   settings = sanitizeSettings(next);
+  applyFishScale();
   world = { ...world, assist: settings.assist };
   audio.setEnabled(settings.sound);
   audio.setVolume(settings.volume);
@@ -196,6 +224,10 @@ $('screen-settings').addEventListener('change', (e) => {
   else if (t.id === 'setBreak') applySettings({ ...settings, breakMinutes: Number(t.value) });
   else if (t.id === 'setSound') applySettings({ ...settings, sound: t.checked });
   else if (t.id === 'setReadAloud') applySettings({ ...settings, readAloud: t.checked });
+});
+$('setFishScale').addEventListener('input', (e) => {
+  applySettings({ ...settings, fishScale: Number(e.target.value) / 100 });
+  $('fishScaleText').textContent = `${Math.round(settings.fishScale * 100)}%`;
 });
 $('setVolume').addEventListener('input', (e) => {
   applySettings({ ...settings, volume: Number(e.target.value) / 10 });
@@ -427,7 +459,6 @@ function updateStatus() {
 
 // --- Drawing the world ---
 const WAG_FRAMES = 12;
-const pictureCache = new Map();
 function fishPicture(species, flip, frame) {
   const k = `${species.id}:${flip}:${frame}`;
   let svg = pictureCache.get(k);
@@ -437,7 +468,7 @@ function fishPicture(species, flip, frame) {
   }
   return svg;
 }
-const fishEls = new Map(); // uid -> { g, key }
+
 function drawFish() {
   const seen = new Set();
   for (const f of world.fish) {
@@ -507,13 +538,13 @@ function drawDebug() {
 }
 
 function drawCamera(dt) {
-  let target = fullView(scene);
+  let target = fullView(scene, aspect);
   if (session && !reduceMotion()) {
     const tip = scene.hook.rodTip;
     const h = world.hook;
     // Focus mostly on the fish, a little toward the angler, so the line stays in view.
     const focus = { x: h.x + (tip.x - h.x) * 0.2, y: h.y + (tip.y - h.y) * 0.2 };
-    target = cameraTarget(scene, focus, scene.fight.zoom, scene.fight.cameraLift);
+    target = cameraTarget(scene, focus, scene.fight.zoom, scene.fight.cameraLift, aspect);
   }
   view = easeCamera(view, target, dt, scene.fight.cameraRate);
   svg.setAttribute('viewBox', viewBoxAttr(view));
@@ -546,7 +577,7 @@ function frame(now) {
     if (live && heldArrows.size) {
       keyPointer ??= { x: world.hook.x, y: Math.max(world.hook.y, scene.surfaceY + 20) };
       for (const key of heldArrows) {
-        keyPointer.x = Math.min(scene.width, Math.max(0, keyPointer.x + ARROWS[key][0] * KEY_SPEED * dt));
+        keyPointer.x = Math.min(playRange(scene).max, Math.max(playRange(scene).min, keyPointer.x + ARROWS[key][0] * KEY_SPEED * dt));
         keyPointer.y = Math.min(scene.height, Math.max(0, keyPointer.y + ARROWS[key][1] * KEY_SPEED * dt));
       }
       pointer = keyPointer;

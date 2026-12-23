@@ -5,6 +5,7 @@ import scene from '../src/scene.json' with { type: 'json' };
 import { createRng } from '../src/rng.js';
 import { fishCollider, fishAnchor, fishSize } from '../src/fish-render.js';
 import { createSwimmer, stepSwimmer, swimBounds, waterTop, waterBottom } from '../src/swim.js';
+import { hookBounds } from '../src/hook.js';
 import { createWorld, stepWorld, hookedFish, releaseFish, catchFish, isRoundOver } from '../src/world.js';
 
 const idle = { pointer: null, click: false };
@@ -277,4 +278,12 @@ test('during a fight, stepWorld places the hooked fish and hook by the fight pro
   assert.ok(high.hook.y < low.hook.y, 'higher progress, higher hook');
   assert.ok(Math.abs(hookedFish(high).y - high.hook.y) < 4, 'fish follows the hook');
   assert.ok(Math.abs(high.hook.startY - 300) < 5, 'remembers where it was hooked');
+});
+
+test('fish and the hook use the whole window when the play range is widened', () => {
+  const wide = { ...scene, playX: { min: -300, max: 1300 } };
+  const s = roster[0];
+  assert.ok(swimBounds(wide, s).minX < swimBounds(scene, s).minX - 250);
+  assert.ok(swimBounds(wide, s).maxX > swimBounds(scene, s).maxX + 250);
+  assert.ok(hookBounds(wide).minX < 0 && hookBounds(wide).maxX > scene.width);
 });

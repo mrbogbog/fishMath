@@ -222,3 +222,19 @@ test('after the collection is viewed, the NEW badge is gone', () => {
   const c = markAllSeen(recordCatch(emptyCollection(), 'trout'));
   assert.ok(!collectionHtml(c, roster).includes('NEW'));
 });
+
+test('fish size setting is clamped and rounded to 5 percent steps', async () => {
+  const { sanitizeSettings, DEFAULT_SETTINGS } = await import('../src/settings.js');
+  assert.equal(sanitizeSettings({}).fishScale, DEFAULT_SETTINGS.fishScale);
+  assert.equal(sanitizeSettings({ fishScaleVersion: 2, fishScale: 5 }).fishScale, 1.2);
+  assert.equal(sanitizeSettings({ fishScaleVersion: 2, fishScale: 0 }).fishScale, 0.4);
+  assert.equal(sanitizeSettings({ fishScaleVersion: 2, fishScale: 0.62 }).fishScale, 0.6);
+  assert.equal(sanitizeSettings({ fishScaleVersion: 2, fishScale: 'big' }).fishScale, DEFAULT_SETTINGS.fishScale);
+});
+
+test('the fish size default is 60%, and sizes saved before that baseline are reset', async () => {
+  const { sanitizeSettings, DEFAULT_SETTINGS } = await import('../src/settings.js');
+  assert.equal(DEFAULT_SETTINGS.fishScale, 0.6);
+  assert.equal(sanitizeSettings({ fishScale: 0.75 }).fishScale, 0.6);
+  assert.equal(sanitizeSettings({ fishScaleVersion: 2, fishScale: 0.75 }).fishScale, 0.75);
+});

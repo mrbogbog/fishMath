@@ -6,6 +6,8 @@
 //   rising   returning home, at no cost: after a click (early pull-back) or after touching the bottom
 //   hooked   a fish is on the line (the world owns what happens next)
 
+import { playRange } from './camera.js';
+
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 /** @param {{home: {x:number,y:number}}} cfg */
@@ -16,8 +18,8 @@ export function createHook(cfg) {
 /** World-space limits the hook may move within. */
 export function hookBounds(scene) {
   return {
-    minX: scene.hook.edgeMargin,
-    maxX: scene.width - scene.hook.edgeMargin,
+    minX: playRange(scene).min + scene.hook.edgeMargin,
+    maxX: playRange(scene).max - scene.hook.edgeMargin,
     surfaceY: scene.surfaceY,
     floorY: scene.floorY,
   };

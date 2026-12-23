@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Fishing Math Game</title>
   <style>
-    html, body { margin: 0; height: 100%; background: #1b0b3a; color: #ffffff; font: 15px/1.4 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1b0b3a; color: #ffffff; font: 15px/1.4 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif; }
     body { display: flex; flex-direction: column; align-items: center; }
     header { width: 100%; box-sizing: border-box; padding: 8px 16px; background: #1b0b3a; display: flex; gap: 8px 18px; flex-wrap: wrap; align-items: center; }
     header .title { font-weight: 700; }
@@ -20,10 +20,14 @@
     #status { width: 100%; box-sizing: border-box; padding: 6px 16px; background: #2d1463; min-height: 22px; }
 
     /* The stage is the game area; everything inside is sized in container units so it scales with the scene. */
-    #stage { position: relative; width: min(100vw, calc((100vh - 110px) * 1000 / 600)); container-type: inline-size; overflow: hidden; user-select: none; -webkit-user-select: none; }
-    #scene { display: block; width: 100%; height: auto; cursor: crosshair; touch-action: none; }
+    #stage { position: relative; flex: 1 1 0; min-height: 0; width: 100%; container-type: size; overflow: hidden; user-select: none; -webkit-user-select: none; }
+    #scene { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
     .wave { animation: wave 3s linear infinite; }
     @keyframes wave { to { transform: translateX(-60px); } }
+
+    /* The interface layer: a 5:3 box (the play area's shape) at the bottom center of the stage, sized so cqw units below match the play area. */
+    #ui { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: min(100cqw, 166.67cqh); aspect-ratio: 5 / 3; container-type: inline-size; pointer-events: none; }
+    #ui > * { pointer-events: auto; }
 
     /* Question panel (top right, over the sky) */
     #panel { position: absolute; top: 1.2cqw; left: 38cqw; right: 1.4cqw; padding: 0.9cqw 1.3cqw 0.8cqw; background: rgba(45, 20, 99, 0.95); border-radius: 1.6cqw; border: 0.25cqw solid #ffffff; box-shadow: 0 0.4cqw 1.6cqw rgba(0,0,0,0.35); }
@@ -31,7 +35,7 @@
     #panel.flash-correct { border-color: #2ee6c5; }
     #panel.flash-wrong { border-color: #ff9f1c; }
     #qrow { display: flex; align-items: center; gap: 1.2cqw; }
-    #question { flex: 0 0 auto; min-width: 15.5cqw; font-size: 4.2cqw; font-weight: 800; letter-spacing: 0.05cqw; white-space: nowrap; }
+    #question { font-family: 'Trebuchet MS', 'Arial Rounded MT Bold', Arial, sans-serif; font-style: normal; text-transform: none; flex: 0 0 auto; min-width: 15.5cqw; font-size: 4.2cqw; font-weight: 800; letter-spacing: 0.05cqw; white-space: nowrap; }
     #choices { flex: 1; display: flex; gap: 1cqw; }
     .choice { flex: 1; position: relative; font-size: 4cqw; font-weight: 800; padding: 0.7cqw 0; border-radius: 1.3cqw; background: #ffffff; color: #1b0b3a; border: 0.4cqw solid #1b0b3a; box-shadow: 0 0.5cqw 0 #0d0520; min-height: 6.4cqw; }
     #panel.done #choices { opacity: 0.35; pointer-events: none; }
@@ -108,7 +112,7 @@
     .coll-badge { position: absolute; top: 4px; right: 4px; background: #ffe14d; color: #1b0b3a; font-weight: 800; font-size: 11px; padding: 1px 7px; border-radius: 10px; z-index: 1; }
 
     /* Arcade Pop headings */
-    header .title, .card h1, .card h2, #overlay h2, #bannerTitle, #question { font-family: 'Arial Black', Impact, sans-serif; font-style: italic; text-transform: uppercase; }
+    header .title, .card h1, .card h2, #overlay h2, #bannerTitle { font-family: 'Arial Black', Impact, sans-serif; font-style: italic; text-transform: uppercase; }
     .card { border-width: 4px; box-shadow: 0 8px 0 #0d0520; }
     #panel { border-width: 0.35cqw; }
     #banner { border-width: 0.4cqw; }
@@ -151,6 +155,7 @@
     </svg>
     <div id="confetti"></div>
 
+    <div id="ui">
     <div id="panel" hidden>
       <div id="qrow">
         <div id="question" aria-live="polite"></div>
@@ -165,6 +170,8 @@
     </div>
 
     <div id="banner" hidden><div id="bannerTitle"></div><div id="bannerSub"></div></div>
+    </div>
+
     <div id="overlay"><div class="box"><h2>The pond is empty!</h2><p id="overlaySummary"></p><div class="row"><button id="newPond" type="button">New pond</button><button id="overlayCollection" type="button" class="secondary">Collection</button></div></div></div>
   </div>
 
@@ -204,6 +211,10 @@
       <fieldset class="group"><legend>Help</legend>
         <label class="opt"><input type="checkbox" id="setRelaxed"> Relaxed Mode <small>(the fish never pulls back, so there is no time pressure)</small></label>
         <label class="opt"><input type="checkbox" id="setAssist"> Steering help <small>(bigger hook, and fish swim toward it)</small></label>
+      </fieldset>
+      <fieldset class="group"><legend>Display</legend>
+        <label class="opt">Fish size <input type="range" id="setFishScale" min="40" max="120" step="5" aria-label="Fish size"> <small id="fishScaleText"></small></label>
+        <p class="note">Makes the fish bigger or smaller on screen. The game resizes to fit your window automatically.</p>
       </fieldset>
       <fieldset class="group"><legend>Sound and reading</legend>
         <label class="opt"><input type="checkbox" id="setSound"> Sound effects</label>

@@ -244,12 +244,12 @@ export function fishStyledSvg(fish, style, { time = 0, flip = false, pxPerUnit =
   const inside = [];
   if (painted) {
     inside.push(`<ellipse cx="0" cy="${n(ry * 1.05)}" rx="64" ry="${n(ry * 0.8)}" fill="${belly}" filter="url(#${blurId})"/>`);
-    inside.push(`<g opacity=".7">${patternMarkup(look, g, p.id)}</g>`);
+    inside.push(`<g opacity=".7">${patternMarkup(look, g, String(fish.id))}</g>`);
     inside.push(`<rect x="-60" y="${n(-ry * 1.6)}" width="120" height="${n(ry * 3.2)}" fill="url(#${p.id}sc)"/>`);
     inside.push(`<ellipse cx="8" cy="${n(-ry * 0.55)}" rx="34" ry="${n(Math.max(1.6, ry * 0.17))}" fill="#fff" opacity=".3" filter="url(#${blurId})"/>`);
   } else {
     inside.push(`<path d="M -60 ${n(ry * 0.3)} Q 0 ${n(ry * 0.08)} 60 ${n(ry * 0.3)} L 60 ${n(ry * 2)} L -60 ${n(ry * 2)} Z" fill="${belly}"/>`);
-    inside.push(patternMarkup(look, g, p.id));
+    inside.push(patternMarkup(look, g, String(fish.id)));
     if (style === 'arcade') {
       inside.push(`<path d="M 32 ${n(-ry * 0.66)} Q 0 ${n(-ry * 1.1)} -26 ${n(-ry * 0.78)} Q 0 ${n(-ry * 0.74)} 32 ${n(-ry * 0.66)} Z" fill="#fff" opacity=".55"/>`);
     }

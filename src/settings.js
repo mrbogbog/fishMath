@@ -7,6 +7,7 @@ import { OPERATIONS } from './questions.js';
 export const LEVELS = Object.keys(presets);
 export const BREAK_OPTIONS = [0, 5, 10, 15, 20]; // minutes of play before a gentle break suggestion; 0 = never
 export const CHOICE_OPTIONS = ['auto', 3, 4];
+export const FISH_SCALE = Object.freeze({ min: 0.4, max: 1.2, step: 0.05, version: 2 });
 
 export const DEFAULT_SETTINGS = Object.freeze({
   level: 'beginner',
@@ -17,6 +18,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   breakMinutes: 10,
   sound: true, // sound effects on or off
   volume: 0.6, // 0 to 1, in steps of 0.1
+  fishScale: 0.6, // how large the fish are drawn, as a multiple of the roster's base size (0.4 to 1.2)
+  fishScaleVersion: 2, // which size baseline fishScale was saved against (keep equal to FISH_SCALE.version)
   readAloud: false, // speak each question automatically (there is always a "Hear it" button too)
 });
 
@@ -37,6 +40,9 @@ export function sanitizeSettings(raw) {
     breakMinutes: BREAK_OPTIONS.includes(r.breakMinutes) ? r.breakMinutes : d.breakMinutes,
     sound: typeof r.sound === 'boolean' ? r.sound : d.sound,
     volume: typeof r.volume === 'number' && Number.isFinite(r.volume) ? Math.round(Math.min(1, Math.max(0, r.volume)) * 10) / 10 : d.volume,
+    // Sizes saved before the 60% baseline (no fishScaleVersion) are dropped so everyone starts at the new default.
+    fishScale: r.fishScaleVersion === FISH_SCALE.version && typeof r.fishScale === 'number' && Number.isFinite(r.fishScale) ? Math.round(Math.round(Math.min(FISH_SCALE.max, Math.max(FISH_SCALE.min, r.fishScale)) / FISH_SCALE.step) * FISH_SCALE.step * 100) / 100 : d.fishScale,
+    fishScaleVersion: FISH_SCALE.version,
     readAloud: typeof r.readAloud === 'boolean' ? r.readAloud : d.readAloud,
   };
 }

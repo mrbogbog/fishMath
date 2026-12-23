@@ -128,3 +128,16 @@ test('styled fish animate with time and keep a positive viewBox', () => {
 test('names are not lost: the accessible label names the species and the style', () => {
   assert.match(fishStyledSvg(roster[0], 'painted'), /aria-label="Minnow, painted style"/);
 });
+
+test('fish spots and patterns are the same in every frame, so they never jump', () => {
+  const spotted = roster.filter((f) => ['spots', 'mottled'].includes((f.look ?? f).pattern) || JSON.stringify(f).includes('spots') || JSON.stringify(f).includes('mottled'));
+  assert.ok(spotted.length >= 3, 'the roster has spotted fish');
+  const strip = (svg) => svg.replace(/p\d+/g, 'P').replace(/transform="translate\(-45 0\) rotate\([^)]*\)"/, '');
+  for (const f of spotted) {
+    const marks = (svg) => (strip(svg).match(/<circle cx="[^"]*" cy="[^"]*" r="[^"]*" fill="#[0-9a-f]{6}"\/>|<ellipse cx="[^"]*" cy="[^"]*" rx="[^"]*" ry="[^"]*" fill="#[0-9a-f]{6}" opacity="0.9"[^>]*>/gi) ?? []).join('|');
+    const a = marks(fishStyledSvg(f, 'arcade', { time: 0, pxPerUnit: 0.6 }));
+    const b = marks(fishStyledSvg(f, 'arcade', { time: 0.3, pxPerUnit: 0.6 }));
+    assert.ok(a.length > 0);
+    assert.equal(a, b, `${f.id}: spots moved between renders`);
+  }
+});
