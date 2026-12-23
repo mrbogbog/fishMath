@@ -1,7 +1,7 @@
 // HTML for the collection screen. Pure: returns a string.
 // Undiscovered species are shown as a dark silhouette with no name, so nothing is spoiled.
 
-import { fishSvg } from './fish-render.js';
+import { fishStyledSvg } from './art.js';
 import { collectionEntries } from './collection.js';
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -15,7 +15,7 @@ export function collectionHtml(collection, roster) {
   const found = entries.filter((e) => e.discovered).length;
   const cards = entries.map(({ species, count, discovered, unseen }) => {
     // Hide the real name from the silhouette's accessible label too.
-    const art = fishSvg(discovered ? species : { ...species, name: 'Unknown fish' }, { pxPerUnit: 0.5 });
+    const art = fishStyledSvg(discovered ? species : { ...species, name: 'Unknown fish' }, 'arcade', { pxPerUnit: 0.5 });
     if (!discovered) {
       return (
         `<div class="coll-card unknown" data-id="${escapeHtml(species.id)}">` +

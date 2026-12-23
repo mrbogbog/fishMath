@@ -5,7 +5,8 @@
 import { createWorld, stepWorld, hookedFish, releaseFish, catchFish, isRoundOver } from './world.js';
 import { createSession, stepSession, chooseAnswer, isLocked, isDraining, isSessionDone } from './fight-session.js';
 import { createGenerator } from './questions.js';
-import { fishSvg, fishAnchor, fishCollider } from './fish-render.js';
+import { fishAnchor, fishCollider } from './fish-render.js';
+import { fishStyledSvg, FISH_PAD } from './art.js';
 import { sceneBackgroundSvg, anglerSvg } from './scene-art.js';
 import { cameraTarget, fullView, easeCamera, viewBoxAttr } from './camera.js';
 import { sanitizeSettings, generatorSettings, shouldSuggestBreak, LEVELS } from './settings.js';
@@ -425,6 +426,17 @@ function updateStatus() {
 }
 
 // --- Drawing the world ---
+const WAG_FRAMES = 12;
+const pictureCache = new Map();
+function fishPicture(species, flip, frame) {
+  const k = `${species.id}:${flip}:${frame}`;
+  let svg = pictureCache.get(k);
+  if (!svg) {
+    svg = fishStyledSvg(species, 'arcade', { time: ((frame + 0.5) / WAG_FRAMES) * ((2 * Math.PI) / 7), flip, pxPerUnit: scene.pxPerUnit });
+    pictureCache.set(k, svg);
+  }
+  return svg;
+}
 const fishEls = new Map(); // uid -> { g, key }
 function drawFish() {
   const seen = new Set();
@@ -439,11 +451,11 @@ function drawFish() {
       fishEls.set(f.uid, entry);
     }
     const flip = f.dir < 0;
-    // Re-render the picture ~15 times a second (tail wag); move it every frame. Hooked fish thrash faster.
-    const tick = Math.floor(world.time * (f.state === 'hooked' ? 30 : 15));
-    const key = `${tick}:${flip}`;
+    // The tail wags through WAG_FRAMES pictures per cycle (hooked fish thrash faster); each is drawn once and reused.
+    const frame = Math.floor((world.time * (f.state === 'hooked' ? 2.5 : 1) * 7 / (2 * Math.PI)) * WAG_FRAMES) % WAG_FRAMES;
+    const key = `${frame}:${flip}`;
     if (key !== entry.key) {
-      entry.g.innerHTML = fishSvg(species, { time: world.time, flip, pxPerUnit: scene.pxPerUnit });
+      entry.g.innerHTML = fishPicture(species, flip, frame);
       entry.key = key;
     }
     let { x, y } = f;
@@ -452,7 +464,7 @@ function drawFish() {
       const t = 1 - session.resultRemaining / session.ui.resultSeconds;
       y -= Math.sin(Math.min(1, t / 0.55) * Math.PI) * 70;
     }
-    const a = fishAnchor(species, { flip, pxPerUnit: scene.pxPerUnit });
+    const a = fishAnchor(species, { flip, pxPerUnit: scene.pxPerUnit, pad: FISH_PAD });
     entry.g.setAttribute('transform', `translate(${(x - a.x).toFixed(1)} ${(y - a.y).toFixed(1)})`);
   }
   for (const [uid, entry] of fishEls) {

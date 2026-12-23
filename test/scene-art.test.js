@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import scene from '../src/scene.json' with { type: 'json' };
-import { sceneBackgroundSvg, anglerSvg } from '../src/scene-art.js';
+import { sceneBackgroundSvg, anglerSvg, anglerPlacement } from '../src/scene-art.js';
 
 function assertWellFormed(markup, label) {
   assert.ok(!/NaN|undefined|Infinity/.test(markup), `${label}: no NaN/undefined/Infinity`);
@@ -21,9 +21,9 @@ test('background and angler are well-formed and deterministic', () => {
   assert.equal(sceneBackgroundSvg(scene), sceneBackgroundSvg(scene));
 });
 
-test('the rod ends at the configured rod tip', () => {
-  const svg = anglerSvg(scene);
-  assert.ok(svg.includes(`x2="${scene.hook.rodTip.x}" y2="${scene.hook.rodTip.y}"`));
+test('the configured rod tip matches where the angler art puts it', () => {
+  const tip = anglerPlacement(scene).rodTip;
+  assert.ok(Math.abs(tip.x - scene.hook.rodTip.x) < 0.5 && Math.abs(tip.y - scene.hook.rodTip.y) < 0.5, `tip ${JSON.stringify(tip)}`);
 });
 
 test('the hook home hangs below the rod tip and above the water', () => {

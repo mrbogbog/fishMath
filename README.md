@@ -42,6 +42,7 @@ Prints sample questions with their answer choices. Options: `--level`, `--ops ad
 | `/?seed=123` | The same pond every time (the seed controls fish and questions) |
 | `/?debug` | Adds a "Hitboxes" checkbox that draws bite and magnet areas |
 | `/debug/fish.html` | Every fish at in-game scale, with animation, flip and grayscale toggles |
+| `/design/proposals.html` | Four visual-style proposals each for the interface, the angler and the fish, with a vote form for testers |
 
 ## How to play
 
@@ -88,7 +89,8 @@ Settings (saved on the device): math level, operations, number of answer buttons
 | `src/questions.js`, `presets.json` | Question and distractor generator, level definitions |
 | `src/hook.js`, `swim.js`, `world.js` | Hook state machine, fish swimming, bite, catch and release |
 | `src/fish-render.js`, `fish-schema.js`, `fish.json` | Procedural fish drawing, config validation, the roster |
-| `src/scene-art.js`, `camera.js`, `scene.json` | Background and angler art, the fight camera, scene tuning |
+| `src/art.js` | Arcade Pop painter: styled fish and the customizable angler (also used by the design page) |
+| `src/scene-art.js`, `camera.js`, `scene.json` | Background and angler art (the angler is placed from `scene.angler`), the fight camera, scene tuning |
 | `src/settings.js`, `collection.js`, `collection-view.js`, `storage.js` | Settings, the collection, and saving to `localStorage` |
 | `src/audio.js`, `speech.js`, `color.js` | Sound effects, read-aloud, and the contrast and color-blindness tools used by tests |
 | `src/game.js` | Browser entry point: input, drawing, screens, game loop |

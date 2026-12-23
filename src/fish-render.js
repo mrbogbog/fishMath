@@ -31,7 +31,7 @@ export function resolveLook(fish) {
   return { ...LOOK_DEFAULTS, ...look, colors };
 }
 
-function geometry(look) {
+export function geometry(look) {
   const ry = 100 / look.bodyRatio / 2; // half the body height
   const p = Math.max(2.5, ry * 0.3); // half-height where the tail attaches
   const tailLen = 26 * look.tailSize;
@@ -44,10 +44,10 @@ function geometry(look) {
 }
 
 /** Size of the drawn fish in pixels. */
-export function fishSize(fish, { pxPerUnit = 0.8 } = {}) {
+export function fishSize(fish, { pxPerUnit = 0.8, pad = 0 } = {}) {
   const g = geometry(resolveLook(fish));
   const scale = fish.size * pxPerUnit;
-  return { width: g.width * scale, height: g.height * scale };
+  return { width: (g.width + pad * 2) * scale, height: (g.height + pad * 2) * scale };
 }
 
 /**
@@ -64,18 +64,18 @@ export function fishCollider(fish, { pxPerUnit = 0.8 } = {}) {
  * Where the body center sits inside the drawn SVG image, in pixels. Subtract this
  * from the fish's world position to place the image.
  */
-export function fishAnchor(fish, { flip = false, pxPerUnit = 0.8 } = {}) {
+export function fishAnchor(fish, { flip = false, pxPerUnit = 0.8, pad = 0 } = {}) {
   const g = geometry(resolveLook(fish));
   const scale = fish.size * pxPerUnit;
-  return { x: (flip ? g.maxX : -g.minX) * scale, y: g.half * scale };
+  return { x: ((flip ? g.maxX : -g.minX) + pad) * scale, y: (g.half + pad) * scale };
 }
 
-function bodyPath({ ry, p }) {
+export function bodyPath({ ry, p }) {
   const k = ry * 1.3;
   return `M 50 0 C 38 ${n(-k)} -22 ${n(-k)} -45 ${n(-p)} L -45 ${n(p)} C -22 ${n(k)} 38 ${n(k)} 50 0 Z`;
 }
 
-function tailPath(look, g) {
+export function tailPath(look, g) {
   const { p, tailLen: tl, tailH: th } = g;
   if (look.tail === 'round') {
     return `M 3 ${n(-p)} C ${n(-tl * 0.5)} ${n(-th * 1.5)} ${n(-tl * 1.15)} ${n(-th * 0.6)} ${n(-tl)} 0 C ${n(-tl * 1.15)} ${n(th * 0.6)} ${n(-tl * 0.5)} ${n(th * 1.5)} 3 ${n(p)} Z`;
@@ -86,7 +86,7 @@ function tailPath(look, g) {
   return `M 3 ${n(-p)} L ${n(-tl)} ${n(-th)} L ${n(-tl * 0.62)} 0 L ${n(-tl)} ${n(th)} L 3 ${n(p)} Z`;
 }
 
-function dorsalPath(look, { ry, finH }) {
+export function dorsalPath(look, { ry, finH }) {
   const base = -ry * 0.6;
   const top = -(ry + finH);
   if (look.dorsal === 'smooth') {
@@ -103,13 +103,13 @@ function dorsalPath(look, { ry, finH }) {
   return '';
 }
 
-function analPath(look, { ry, finH }) {
+export function analPath(look, { ry, finH }) {
   const base = ry * 0.6;
   const x = look.dorsal === 'long' ? -38 : -26;
   return `M ${x} ${n(base)} L ${x + 4} ${n(ry + finH * 0.75)} L ${x + 18} ${n(base)} Z`;
 }
 
-function patternMarkup(look, g, id) {
+export function patternMarkup(look, g, id) {
   const { accent } = look.colors;
   const { ry } = g;
   const rng = createRng(hashSeed(id));

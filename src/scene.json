@@ -9,9 +9,10 @@
   "fishCount": 10,
   "rarityWeights": { "common": 5, "uncommon": 3, "rare": 1 },
   "maxPerSpecies": { "common": 3, "uncommon": 2, "rare": 1 },
+  "angler": { "scale": 0.45, "feetX": 190, "deckY": 114 },
   "hook": {
-    "rodTip": { "x": 300, "y": 50 },
-    "home": { "x": 300, "y": 90 },
+    "rodTip": { "x": 237.3, "y": 50.1 },
+    "home": { "x": 237.3, "y": 90 },
     "easeRate": 4,
     "maxSpeedX": 260,
     "maxSinkSpeed": 140,

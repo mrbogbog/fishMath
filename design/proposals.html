@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fishing Math Game: design proposals</title>
+  <style>
+    :root { --page: #0d1822; --card: #162532; --line: #2c4457; --text: #eaf4f8; --muted: #a9c2cf; --focus: #f0e442; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+    header.top, main, footer.vote { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+    header.top { padding-top: 28px; }
+    h1 { margin: 0 0 6px; font-size: 28px; }
+    h2 { margin: 40px 0 4px; font-size: 22px; }
+    p.lead { color: var(--muted); margin: 0 0 8px; max-width: 70ch; }
+    .note { color: var(--muted); font-size: 14px; max-width: 80ch; }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; margin-top: 14px; }
+    .card { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .card:has(input:checked) { border-color: var(--focus); box-shadow: 0 0 0 2px rgba(240, 228, 66, .35); }
+    .pick { display: flex; gap: 10px; align-items: center; cursor: pointer; font-weight: 700; }
+    .pick input { width: 22px; height: 22px; accent-color: #f0e442; }
+    .pick .letter { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #2c4457; }
+    .blurb { margin: 0; color: var(--muted); font-size: 14px; }
+
+    .stage { border-radius: 10px; padding: 10px; display: grid; place-items: center; min-height: 150px; overflow: hidden; }
+    .stage svg, .stage canvas { max-width: 100%; height: auto; display: block; }
+    .pixel-art { image-rendering: pixelated; width: 100%; height: auto; }
+
+    /* character cards */
+    .char-main { min-height: 280px; align-items: end; }
+    .char-main svg, .char-main canvas { width: 78%; }
+    .variants { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .variants .stage { min-height: 0; padding: 4px; }
+    .variants svg, .variants canvas { width: 100%; }
+    .custom-note { font-size: 12.5px; color: var(--muted); margin: 0; }
+
+    /* fish cards */
+    .fish-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .fish-grid .stage { height: 104px; min-height: 0; padding: 6px; }
+    .fish-grid svg, .fish-grid canvas { max-width: 100%; max-height: 100%; width: auto; height: auto; }
+    .fish-label { font-size: 12px; color: var(--muted); text-align: center; margin: 2px 0 0; }
+    .arcade-shadow svg { filter: drop-shadow(0 3px 0 rgba(10, 5, 40, .45)); }
+
+    /* UI mock screens: all colors come from the theme's CSS variables */
+    .ui-mock { background: var(--bg); color: var(--panelText); font-family: var(--font); padding: 12px; border-radius: 10px; display: grid; gap: 10px; }
+    .ui-mock .m-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .ui-mock .m-title { font-family: var(--head); font-style: var(--headStyle); text-transform: var(--headTransform); color: var(--panelText); margin-right: auto; }
+    .ui-mock .m-btn { display: inline-block; background: var(--buttonBg); color: var(--buttonText); border: var(--bw) solid var(--outline); border-radius: var(--radius); box-shadow: var(--shadow); padding: 5px 12px; font-weight: 700; font-size: 13px; }
+    .ui-mock .m-btn.big { font-size: 20px; padding: 10px 28px; font-family: var(--head); font-style: var(--headStyle); text-transform: var(--headTransform); }
+    .ui-mock .m-btn.ghost { background: transparent; color: var(--panelText); box-shadow: none; }
+    .ui-mock .m-panel, .ui-mock .m-menu { background: var(--panel); color: var(--panelText); border: var(--bw) solid var(--outline); border-radius: var(--radius); box-shadow: var(--shadow); padding: 10px 12px; }
+    .ui-mock .m-menu { text-align: center; display: grid; gap: 8px; justify-items: center; }
+    .ui-mock .m-h { font-family: var(--head); font-style: var(--headStyle); text-transform: var(--headTransform); font-size: 22px; line-height: 1.1; }
+    .ui-mock .m-q { font-family: var(--head); font-style: var(--headStyle); font-size: 30px; font-weight: 800; margin-bottom: 6px; }
+    .ui-mock .m-choices { display: flex; gap: 8px; }
+    .ui-mock .m-choice { flex: 1; text-align: center; font-size: 22px; font-weight: 800; padding: 6px 0; background: var(--choiceBg); color: var(--choiceText); border: var(--bw) solid var(--outline); border-radius: var(--radius); position: relative; }
+    .ui-mock .m-choice.hint { background: var(--hintBg); }
+    .ui-mock .m-choice.hint i { position: absolute; top: 0; right: 6px; font-size: 12px; font-style: normal; }
+    .ui-mock .m-choice.locked { background: var(--lockedBg); color: var(--lockedText); text-decoration: line-through; }
+    .ui-mock .m-meter { height: 12px; margin: 8px 0 4px; background: var(--meterTrack); border: calc(var(--bw) / 2) solid var(--outline); border-radius: var(--radius); overflow: hidden; }
+    .ui-mock .m-meter i { display: block; height: 100%; background: var(--meterFill); }
+    .ui-mock .m-note { color: var(--muted); font-size: 13px; }
+    .swatches { display: flex; gap: 4px; flex-wrap: wrap; }
+    .swatch { width: 34px; height: 34px; border-radius: 6px; border: 1px solid rgba(255,255,255,.35); }
+    .contrast { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; font-size: 12.5px; color: var(--muted); margin: 0; }
+    .contrast b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+    footer.vote { margin-top: 44px; padding-bottom: 60px; }
+    .vote-box { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 12px; }
+    .vote-box pre { margin: 0; white-space: pre-wrap; background: #0d1822; padding: 10px 12px; border-radius: 8px; font: 14px/1.5 ui-monospace, monospace; }
+    textarea { width: 100%; min-height: 70px; background: #0d1822; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    button.act { font: inherit; font-weight: 700; padding: 9px 18px; border-radius: 10px; border: 0; background: #1f6f96; color: #fff; cursor: pointer; min-height: 44px; }
+    button.act.quiet { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+    #copied { color: #8fe3a8; }
+    a { color: #8fd0f0; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <h1>Fishing Math Game: design proposals</h1>
+    <p class="lead">Four directions each for the interface, the angler and the fish. Pick the one you like best in each section, then copy your picks at the bottom. Mixing is welcome: the three sections are independent.</p>
+    <p class="note">These are quick vector mock-ups to compare <em>directions</em>, not final art. The Painted and Pixel versions are approximations of what hand-painted or hand-pixeled art would look like.</p>
+  </header>
+
+  <main>
+    <section aria-labelledby="h-ui">
+      <h2 id="h-ui">1. Interface and color scheme</h2>
+      <p class="lead">Menus, question panel, buttons and meters, with each palette's text contrast measured (4.5 or higher passes the accessibility standard).</p>
+      <div class="grid" id="ui-grid"></div>
+    </section>
+
+    <section aria-labelledby="h-char">
+      <h2 id="h-char">2. Character and costume</h2>
+      <p class="lead">The angler on the dock. The small pictures show customization: skin, hair and eye color are palette choices, while hair style, hat, coat, boots and rod are swappable items.</p>
+      <div class="grid" id="char-grid"></div>
+    </section>
+
+    <section aria-labelledby="h-fish">
+      <h2 id="h-fish">3. Fish</h2>
+      <p class="lead">Four species in each style: Bluegill (small), Trout (medium), Pike and Golden Koi (large, rare). Shape and pattern still tell species apart, not just color.</p>
+      <div class="grid" id="fish-grid"></div>
+    </section>
+  </main>
+
+  <footer class="vote">
+    <h2>Your picks</h2>
+    <div class="vote-box">
+      <pre id="summary" aria-live="polite"></pre>
+      <label for="notes">Anything else? Why you liked it, what felt wrong (optional)</label>
+      <textarea id="notes" placeholder="For example: I like the Painted fish but the Pixel menu."></textarea>
+      <div class="row">
+        <button class="act" id="copy" type="button">Copy my picks</button>
+        <button class="act quiet" id="clear" type="button">Clear</button>
+        <span id="copied" role="status"></span>
+      </div>
+      <p class="note">Nothing is sent anywhere. Copy your picks and send them to whoever shared this page. Your choices are remembered in this browser only.</p>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { THEMES, themePairs } from './themes.js';
+    import { STYLES, BACKDROPS, CHAR_VARIANTS, characterSvg, fishStyledSvg, mountArt } from '../src/art.js';
+    import { contrastRatio } from '../src/color.js';
+
+    const roster = await (await fetch('../src/fish.json')).json();
+    const byId = Object.fromEntries(roster.map((f) => [f.id, f]));
+    const SHOWN = ['bluegill', 'trout', 'pike', 'koi'];
+
+    const $ = (id) => document.getElementById(id);
+    const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+    const names = { ui: {}, character: {}, fish: {} };
+    for (const t of THEMES) names.ui[t.letter] = t.name;
+    for (const s of STYLES) { names.character[s.letter] = s.name; names.fish[s.letter] = s.name; }
+
+    const head = (group, letter, name, blurb) => `
+      <label class="pick"><input type="radio" name="${group}" value="${letter}"><span class="letter">${letter}</span><span>${esc(name)}</span></label>
+      <p class="blurb">${esc(blurb)}</p>`;
+
+    // 1. Interface
+    for (const t of THEMES) {
+      const card = el(`<div class="card">${head('ui', t.letter, t.name, t.blurb)}</div>`);
+      const mock = el(`<div class="ui-mock" aria-hidden="true">
+        <div class="m-bar"><b class="m-title">Fishing Math</b><span class="m-btn">Menu</span><span class="m-btn">Collection</span></div>
+        <div class="m-panel"><div class="m-q">7 + 5 = ?</div>
+          <div class="m-choices"><span class="m-choice">10</span><span class="m-choice hint">12<i>&#9733;</i></span><span class="m-choice locked">13</span></div>
+          <div class="m-meter"><i style="width:55%"></i></div><div class="m-note">Not quite: 7 + 5 = 12</div></div>
+        <div class="m-menu"><div class="m-h">Fishing Math Game</div><span class="m-btn big">Play</span><span class="m-btn ghost">Settings</span></div>
+      </div>`);
+      const vars = { ...t.colors, font: t.font, head: t.head, headStyle: t.headStyle, headTransform: t.headTransform, radius: t.radius, bw: t.bw, shadow: t.shadow };
+      for (const [k, v] of Object.entries(vars)) mock.style.setProperty(`--${k}`, v);
+      const sw = el(`<div class="swatches" role="img" aria-label="Palette: ${Object.entries(t.colors).map(([k, v]) => `${k} ${v}`).join(', ')}"></div>`);
+      for (const [k, v] of Object.entries(t.colors)) sw.append(el(`<span class="swatch" title="${k} ${v}" style="background:${v}"></span>`));
+      const pairs = themePairs(t).filter((p) => p.min >= 4.5);
+      const contrast = el(`<dl class="contrast">${pairs.map((p) => { const r = contrastRatio(p.fg, p.bg); return `<dt>${p.label}</dt><dd style="margin:0"><b>${r.toFixed(1)}:1</b> ${r >= p.min ? '&#10003;' : '&#10007;'}</dd>`; }).join('')}</dl>`);
+      card.append(mock, sw, contrast);
+      $('ui-grid').append(card);
+    }
+
+    // 2. Character
+    for (const s of STYLES) {
+      const card = el(`<div class="card">${head('character', s.letter, s.name, s.blurb)}</div>`);
+      const main = el(`<div class="stage char-main" style="background:${BACKDROPS[s.id]}"></div>`);
+      const variants = el('<div class="variants"></div>');
+      card.append(main, variants, el('<p class="custom-note">Same figure with four different customizations.</p>'));
+      $('char-grid').append(card);
+      mountArt(main, characterSvg(s.id, CHAR_VARIANTS[0]), s.id, { pixelWidth: 100 });
+      CHAR_VARIANTS.slice(1).forEach((v) => {
+        const cell = el(`<div class="stage" style="background:${BACKDROPS[s.id]}"></div>`);
+        variants.append(cell);
+        mountArt(cell, characterSvg(s.id, v), s.id, { pixelWidth: 64 });
+      });
+    }
+
+    // 3. Fish
+    for (const s of STYLES) {
+      const card = el(`<div class="card">${head('fish', s.letter, s.name, s.blurb)}</div>`);
+      const grid = el(`<div class="fish-grid ${s.id === 'arcade' ? 'arcade-shadow' : ''}"></div>`);
+      for (const id of SHOWN) {
+        const cell = el(`<div><div class="stage" style="background:${BACKDROPS[s.id]}"></div><p class="fish-label">${esc(byId[id].name)}</p></div>`);
+        grid.append(cell);
+        mountArt(cell.firstElementChild, fishStyledSvg(byId[id], s.id), s.id, { pixelWidth: 56 });
+      }
+      card.append(grid);
+      $('fish-grid').append(card);
+    }
+
+    // Voting
+    const KEY = 'fishGame.designVote';
+    let vote = { ui: '', character: '', fish: '', notes: '' };
+    try { vote = { ...vote, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* ignore */ }
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(vote)); } catch { /* ignore */ } };
+    const label = (group) => (vote[group] ? `${vote[group]} (${names[group][vote[group]]})` : 'not chosen yet');
+    const text = () => `Fishing Math Game design picks\nInterface: ${label('ui')}\nCharacter: ${label('character')}\nFish: ${label('fish')}${vote.notes.trim() ? `\nNotes: ${vote.notes.trim()}` : ''}`;
+    function render() {
+      $('summary').textContent = text();
+      for (const g of ['ui', 'character', 'fish']) for (const r of document.querySelectorAll(`input[name="${g}"]`)) r.checked = r.value === vote[g];
+      $('notes').value = vote.notes;
+    }
+    document.addEventListener('change', (e) => {
+      if (e.target.matches('input[type="radio"]')) { vote[e.target.name] = e.target.value; save(); render(); }
+    });
+    $('notes').addEventListener('input', (e) => { vote.notes = e.target.value; save(); $('summary').textContent = text(); });
+    $('clear').addEventListener('click', () => { vote = { ui: '', character: '', fish: '', notes: '' }; save(); render(); $('copied').textContent = ''; });
+    $('copy').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(text()); $('copied').textContent = 'Copied!'; }
+      catch { const r = document.createRange(); r.selectNodeContents($('summary')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('copied').textContent = 'Select and copy the text above.'; }
+    });
+    render();
+  </script>
+</body>
+</html>

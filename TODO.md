@@ -9,6 +9,19 @@ Everything below was discussed or is in the original spec ([overview.md](overvie
 - [ ] **Confirm the remaining open questions** from the spec: round-end behavior (currently: the round ends when the pond is empty, then "New pond"), whether the character needs idle and reel animations (currently a static drawing), and final fish names and stats.
 - [ ] **Pause when the tab is hidden.** The game caps each frame at 50 ms, so it slows down rather than jumping, but a fight can still run while the tab is in the background.
 
+## Visual design (in progress)
+
+- [x] **Collect tester votes** and write `STYLE.md`. Result: Arcade Pop for the interface, character and fish ([STYLE.md](STYLE.md)).
+- [x] **Apply Arcade Pop to the game:** interface, dock and angler, fish, and collection are restyled (`src/art.js`, `src/scene-art.js`, `index.html`). The scene uses a first-pass saturated palette with hard color bands.
+- [ ] **Review the scene palette** (currently saturated; alternative: calmer water with matching outlines and light bands); see STYLE.md.
+- [ ] **Scene lighting layer** over the whole scene: depth tint that darkens and cools with depth, light rays, soft bloom, vignette, and caustics near the surface.
+- [ ] **Raster fish sprites** (WebP, side view, transparent, facing right) loaded through the `sprite` field, if the chosen style needs them. Needs a consistent source (commissioned or a style-locked image tool), plus a small script to trim, resize and convert them.
+- [ ] **Painted backgrounds and menu art** as layered WebP (2 to 4 parallax layers), with 1x and 2x sizes for phones.
+- [ ] **Fish renderer rework for richer art:** the game rebuilds each fish's SVG text about 15 times a second; detailed fish need to be built once and animated by moving parts, or drawn on a canvas.
+- [ ] **Layered character with customization:** slots (hair, hat, coat, boots, pants, rod) with shared anchor points, palette choices for skin, hair and eyes, a customization screen, and saving item ids in the settings.
+- [ ] **Responsive stage:** fill the whole window instead of keeping a fixed 5:3 shape with empty bars. Extend the sky, water and seabed art past the edges, and adapt the camera to the window's aspect ratio.
+- [ ] **Mobile:** drag-to-steer with the hook held above the finger, 48 px minimum touch targets, the question panel moved to the bottom (thumb zone) in portrait, a taller pond for portrait, safe-area insets, and testing audio and speech unlock on iOS.
+
 ## Platform
 
 - [ ] **Touch and tablet support** (the stated next target after the mouse proof of concept): touch steering, larger hit areas, a phone and tablet layout for the question panel.
