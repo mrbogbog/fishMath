@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b0b3a">
   <title>Fishing Math Game</title>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #1b0b3a; color: #ffffff; font: 15px/1.4 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif; }
@@ -103,10 +104,10 @@
     @keyframes hop { 40% { transform: translateY(-9px) rotate(2deg); } 100% { transform: none; } }
 
     /* Result banner */
-    #banner { position: absolute; left: 50%; top: 68%; white-space: nowrap; transform: translate(-50%, -50%); text-align: center; padding: 2cqw 5cqw; background: rgba(45, 20, 99, 0.95); border-radius: 2.4cqw; border: 0.3cqw solid #ffe14d; animation: pop 0.5s cubic-bezier(.2,1.6,.4,1); pointer-events: none; }
+    #banner { position: absolute; left: 50%; top: 68%; white-space: nowrap; transform: translate(-50%, -50%); text-align: center; padding: clamp(10px, 2cqw, 26px) clamp(18px, 5cqw, 64px); background: rgba(45, 20, 99, 0.95); border-radius: clamp(14px, 2.4cqw, 30px); border: 0.3cqw solid #ffe14d; animation: pop 0.5s cubic-bezier(.2,1.6,.4,1); pointer-events: none; }
     #banner.escaped { border-color: #d7c6ff; }
-    #bannerTitle { font-size: 4.4cqw; font-weight: 800; }
-    #bannerSub { font-size: 2.4cqw; color: #ffe14d; margin-top: 0.4cqw; }
+    #bannerTitle { font-size: clamp(22px, 4.4cqw, 56px); font-weight: 800; }
+    #bannerSub { font-size: clamp(15px, 2.4cqw, 32px); color: #ffe14d; margin-top: 0.4cqw; }
     #banner.escaped #bannerSub { color: #d7c6ff; }
     @keyframes pop { from { transform: translate(-50%, -50%) scale(0.5); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
 
@@ -163,20 +164,59 @@
     /* Arcade Pop headings */
     header .title, .card h1, .card h2, #overlay h2, #bannerTitle { font-family: 'Arial Black', Impact, sans-serif; font-style: italic; text-transform: uppercase; }
     .card { border-width: 4px; box-shadow: 0 8px 0 #0d0520; }
-    #banner { border-width: 0.4cqw; }
+    #banner { border-width: 4px; }
     fieldset.group { border-width: 2px; }
 
     /* Accessibility */
     :focus-visible { outline: 3px solid #ffe14d; outline-offset: 2px; }
     .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-    header button { min-height: 40px; }
     #hearIt[hidden], #letgo[hidden] { display: none; }
-    input[type="range"] { vertical-align: middle; width: 160px; }
+    input[type="range"] { vertical-align: middle; }
     @media (prefers-reduced-motion: reduce) {
       .wave, .choice.locked, #banner, #coach, .drift, .sway, #angler .idle { animation: none !important; }
       #confetti { display: none; }
       #panel { animation: none; transition: none; }
       #tubeFish svg, #meterFill i { animation: none; }
+    }
+
+    /* Touch and phones */
+    html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+    button, select, label, input { touch-action: manipulation; }
+    button { min-height: 44px; }
+    #stage { -webkit-touch-callout: none; }
+    header { padding-top: max(8px, env(safe-area-inset-top)); padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+    #status { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+    #panel { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+    .screen { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+    input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; flex: none; accent-color: #ff3d81; }
+    .opt { min-height: 44px; align-items: center; }
+    select { min-height: 44px; font-size: 16px; padding: 4px 10px; }
+    input[type="range"] { height: 44px; width: min(220px, 60vw); }
+    #letgo, #hearIt { min-height: max(44px, 11.5cqmin); }
+    /* Tall, narrow windows (a phone held upright): the interface layer covers the whole stage and the pop-up sits low. */
+    @container (max-aspect-ratio: 9 / 10) {
+      #ui { width: 100%; height: 100%; aspect-ratio: auto; }
+      #coach { top: 42%; }
+      #banner { top: 38%; }
+    }
+    @media (max-width: 640px) {
+      header { gap: 6px 8px; }
+      header .title { display: none; }
+      header button { padding: 4px 12px; }
+      #caught { flex: 1; min-width: 0; text-align: right; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      header .spacer { display: none; }
+      #status { font-size: 14px; }
+      .card { padding: 16px; border-radius: 16px; }
+      .card h1 { font-size: 28px; }
+      .coll-grid { grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); max-height: 54vh; }
+      button.big { padding: 12px 22px; }
+      .inline-opts { gap: 4px 14px; }
+    }
+    @media (max-height: 520px) and (orientation: landscape) {
+      header { padding-top: max(4px, env(safe-area-inset-top)); padding-bottom: 4px; flex-wrap: nowrap; }
+      header .title, header .spacer { display: none; }
+      #caught { flex: 1; min-width: 0; text-align: right; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #status { padding-top: 2px; padding-bottom: 2px; min-height: 0; font-size: 13px; }
     }
   </style>
 </head>

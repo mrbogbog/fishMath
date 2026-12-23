@@ -207,3 +207,13 @@ test('the answer choices are read out naturally after the question', () => {
   const q = createGenerator({ level: 'easy', operations: ['add'], choices: 3 }, createRng(4)).next();
   assert.equal(fullQuestionSpeech(q), `${questionSpeech(q)} ${choicesSpeech(q)}`);
 });
+
+test('speech unlock says nothing audible, happens once, and is harmless without speech', () => {
+  const synth = fakeSynth();
+  const speaker = createSpeaker({ synth, makeUtterance: (text) => ({ text }) });
+  speaker.unlock();
+  speaker.unlock();
+  assert.equal(synth.spoken.length, 1);
+  assert.equal(synth.spoken[0].volume, 0);
+  assert.doesNotThrow(() => createSpeaker({ synth: null, makeUtterance: null }).unlock());
+});

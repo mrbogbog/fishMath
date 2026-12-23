@@ -65,6 +65,10 @@ Notes: all paths are relative, so the project sub-path works. `.nojekyll` stops 
 
 Settings (saved on the device): math level, operations, number of answer buttons, Relaxed Mode (the fish never pulls back), steering help, sound and volume, read-aloud, and how often to suggest a break.
 
+## Touch and phones
+
+On a touch screen, put a finger on the water to cast, keep it down and drag to steer (the hook is held above your fingertip), lift to let it sink, and tap quickly to pull it back. On a phone held upright the game shows a closer slice of the pond that follows the hook, and the fishing pop-up leaves the hooked fish visible above it. Tested in emulated windows only so far; real-device notes are in `TODO.md`.
+
 ## Features
 
 - Four math levels (add and subtract to 10, to 20, to 100 with the 2, 5 and 10 tables, and full times tables with division), mixable operations, and plausible wrong answers (off by one, wrong operation, swapped digits).

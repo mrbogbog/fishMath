@@ -59,7 +59,7 @@ export function sceneBackgroundSvg(scene) {
   const bands = [['#2fc9ff', 0], ['#2b9bff', 0.22], ['#2b6fe8', 0.5], ['#4b3fd0', 0.78]];
   bands.forEach(([c, f], i) => {
     const y0 = S + wh * f;
-    const y1 = i + 1 < bands.length ? S + wh * bands[i + 1][1] : H;
+    const y1 = i + 1 < bands.length ? S + wh * bands[i + 1][1] : H + EX;
     out.push(`<rect x="${-EX}" y="${n(y0)}" width="${W + 2 * EX}" height="${n(y1 - y0 + 1)}" fill="${c}"/>`);
   });
 
@@ -75,9 +75,9 @@ export function sceneBackgroundSvg(scene) {
   }
 
   // Seabed: outlined sand with a lit top band, rocks, pebbles, reeds.
-  const sand = `M${-EX} ${F - 10} L0 ${F - 10} Q 250 ${F - 34} 500 ${F - 14} T ${W} ${F - 22} L ${W + EX} ${F - 22} L ${W + EX} ${H} L ${-EX} ${H} Z`;
+  const sand = `M${-EX} ${F - 10} L0 ${F - 10} Q 250 ${F - 34} 500 ${F - 14} T ${W} ${F - 22} L ${W + EX} ${F - 22} L ${W + EX} ${H + EX} L ${-EX} ${H + EX} Z`;
   out.push(`<path d="${sand}" fill="#e8c36f" ${line}/>`);
-  out.push(`<path d="M${-EX} ${F + 26} L0 ${F + 26} Q 250 ${F + 6} 500 ${F + 22} T ${W} ${F + 14} L ${W + EX} ${F + 14} L ${W + EX} ${H} L ${-EX} ${H} Z" fill="#c99a4b"/>`);
+  out.push(`<path d="M${-EX} ${F + 26} L0 ${F + 26} Q 250 ${F + 6} 500 ${F + 22} T ${W} ${F + 14} L ${W + EX} ${F + 14} L ${W + EX} ${H + EX} L ${-EX} ${H + EX} Z" fill="#c99a4b"/>`);
   for (let i = 0; i < 6; i++) {
     const x = 60 + rng() * (W - 120);
     const rx = 18 + rng() * 26;

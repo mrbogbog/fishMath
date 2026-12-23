@@ -85,3 +85,23 @@ test('a hooked hook ignores input', () => {
   const h = { ...createHook(cfg), phase: 'hooked', x: 500, y: 300, fishUid: 3 };
   assert.equal(stepHook(h, { pointer: { x: 10, y: 10 }, click: true }, 0.016, cfg, bounds), h);
 });
+
+// --- touch gestures ---
+import { startGesture, moveGesture, isTap, releasePullsBack, TAP_MAX_MS, TAP_MAX_MOVE_PX } from '../src/gesture.js';
+
+test('a short press that stays put is a tap; a drag or a long press is not', () => {
+  const g = startGesture(100, 100, 0, false);
+  assert.equal(isTap(g, TAP_MAX_MS - 1), true);
+  assert.equal(isTap(g, TAP_MAX_MS + 1), false);
+  assert.equal(isTap(moveGesture(g, 100 + TAP_MAX_MOVE_PX + 1, 100), 100), false);
+  assert.equal(isTap(moveGesture(g, 103, 102), 100), true);
+});
+
+test('releasing pulls the hook back only after a quick tap on a sinking hook that this press did not cast', () => {
+  const tap = startGesture(0, 0, 0, false);
+  assert.equal(releasePullsBack(tap, 100, 'sinking'), true);
+  assert.equal(releasePullsBack(tap, 100, 'idle'), false);
+  assert.equal(releasePullsBack(tap, 100, 'hooked'), false);
+  assert.equal(releasePullsBack(startGesture(0, 0, 0, true), 100, 'sinking'), false, 'the casting tap');
+  assert.equal(releasePullsBack(moveGesture(tap, 80, 0), 100, 'sinking'), false, 'a drag');
+});

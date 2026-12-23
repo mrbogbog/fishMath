@@ -8,7 +8,8 @@ import { createGenerator } from './questions.js';
 import { fishAnchor, fishCollider } from './fish-render.js';
 import { fishStyledSvg, FISH_PAD } from './art.js';
 import { sceneBackgroundSvg, anglerSvg } from './scene-art.js';
-import { cameraTarget, fullView, easeCamera, viewBoxAttr, playRange } from './camera.js';
+import { cameraTarget, fullView, easeCamera, viewBoxAttr, playRange, playBounds, FIGHT_BOTTOM_PAD } from './camera.js';
+import { FINGER_LIFT_PX, startGesture, moveGesture, releasePullsBack } from './gesture.js';
 import { sanitizeSettings, generatorSettings, shouldSuggestBreak, LEVELS } from './settings.js';
 import { recordCatch, markAllSeen, emptyCollection } from './collection.js';
 import { collectionHtml } from './collection-view.js';
@@ -90,8 +91,7 @@ let aspect = scene.width / scene.height;
 function measureStage() {
   const r = stageEl.getBoundingClientRect();
   if (r.width > 0 && r.height > 0) aspect = r.width / r.height;
-  const full = fullView(scene, aspect);
-  scene.playX = { min: full.x, max: full.x + full.w };
+  scene.playX = playBounds(scene, aspect);
 }
 measureStage();
 new ResizeObserver(measureStage).observe(stageEl);
@@ -248,22 +248,47 @@ $('resetProgress').addEventListener('click', () => {
 // --- Input ---
 let pointer = null;
 let click = false;
-function toWorld(e) {
+function toWorld(e, liftPx = 0) {
   const pt = svg.createSVGPoint();
   pt.x = e.clientX;
-  pt.y = e.clientY;
+  pt.y = e.clientY - liftPx;
   const p = pt.matrixTransform(svg.getScreenCTM().inverse());
   return { x: p.x, y: p.y };
 }
+// A finger holds the hook above the fingertip, so it never hides what it is steering.
+const isTouch = (e) => e.pointerType === 'touch';
+const lift = (e) => (isTouch(e) ? FINGER_LIFT_PX : 0);
+let gesture = null; // the finger currently down, if any
 svg.addEventListener('pointermove', (e) => {
-  pointer = toWorld(e);
-  keyPointer = null; // the mouse takes over from the keyboard
+  pointer = toWorld(e, lift(e));
+  if (gesture && isTouch(e)) gesture = moveGesture(gesture, e.clientX, e.clientY);
+  keyPointer = null; // the mouse or finger takes over from the keyboard
 });
-svg.addEventListener('pointerleave', () => (pointer = null));
+svg.addEventListener('pointerleave', (e) => {
+  if (!isTouch(e)) pointer = null;
+});
+svg.addEventListener('pointercancel', () => {
+  gesture = null;
+  pointer = null;
+});
 svg.addEventListener('pointerdown', (e) => {
-  pointer = toWorld(e);
-  click = true;
+  pointer = toWorld(e, lift(e));
+  if (!isTouch(e)) {
+    click = true; // a mouse click casts, and pulls back
+    return;
+  }
+  // A finger casts the moment it lands; a later quick tap (on release) pulls the hook back.
+  const casting = world.hook.phase === 'idle';
+  gesture = startGesture(e.clientX, e.clientY, performance.now(), casting);
+  if (casting) click = true;
 });
+const endGesture = (e) => {
+  if (!gesture || !isTouch(e)) return;
+  if (releasePullsBack(gesture, performance.now(), world.hook.phase)) click = true;
+  gesture = null;
+  pointer = null; // finger up: the hook sinks straight down until the next touch
+};
+svg.addEventListener('pointerup', endGesture);
 // Keyboard play: arrow keys steer a virtual pointer, Space casts and pulls back, 1 to 4 answer.
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const heldArrows = new Set();
@@ -288,7 +313,13 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => heldArrows.delete(e.key));
 window.addEventListener('blur', () => heldArrows.clear());
-window.addEventListener('pointerdown', () => audio.unlock());
+// Sound and speech must be unlocked by a tap or key (iPhones are strict about which events count).
+for (const type of ['pointerdown', 'pointerup', 'touchend', 'click']) {
+  window.addEventListener(type, () => {
+    audio.unlock();
+    speaker.unlock();
+  }, { passive: true });
+}
 document.addEventListener('click', (e) => {
   const button = e.target.closest?.('button');
   if (button && !button.classList.contains('choice') && button.id !== 'hearIt') audio.play('click');
@@ -485,7 +516,14 @@ function confettiAtPercent(left, top) {
 }
 
 // --- Status line and header ---
-const STATUS = {
+const STATUS = coarse
+  ? {
+      idle: 'Tap the water to cast.',
+      sinking: 'Drag to steer the hook to a fish. Tap quickly to pull back.',
+      rising: 'Bringing the hook back up. No harm done!',
+      hooked: 'Answer the math to reel it in!',
+    }
+  : {
   idle: 'Click or press Space to cast.',
   sinking: 'Steer the hook with the mouse or the arrow keys toward a fish. Click or press Space to pull back.',
   rising: 'Bringing the hook back up. No harm done!',
@@ -594,13 +632,18 @@ function drawDebug() {
 }
 
 function drawCamera(dt) {
-  let target = fullView(scene, aspect);
+  // On a tall, narrow screen (a phone) the pop-up covers most of the picture, so a fight keeps the fish in the strip above it.
+  const portrait = aspect < 0.9;
+  // Not fighting: the whole pond, or on a phone the slice of it around the hook.
+  let target = fullView(scene, aspect, world.hook.x);
   if (session && !reduceMotion()) {
     const tip = scene.hook.rodTip;
     const h = world.hook;
     // Focus mostly on the fish, a little toward the angler, so the line stays in view.
     const focus = { x: h.x + (tip.x - h.x) * 0.2, y: h.y + (tip.y - h.y) * 0.2 };
-    target = cameraTarget(scene, focus, scene.fight.zoom, scene.fight.cameraLift, aspect);
+    target = portrait
+      ? cameraTarget(scene, { x: h.x, y: h.y }, scene.fight.zoom, -0.4, aspect, FIGHT_BOTTOM_PAD)
+      : cameraTarget(scene, focus, scene.fight.zoom, scene.fight.cameraLift, aspect);
   }
   view = easeCamera(view, target, dt, scene.fight.cameraRate);
   svg.setAttribute('viewBox', viewBoxAttr(view));

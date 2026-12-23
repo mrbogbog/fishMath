@@ -55,14 +55,16 @@ Do this on the Stage 2 version, because the pop-up changes how the fight feels.
 
 ## Stage 4: Mobile and touch
 
-Needs the Stage 2 pop-up (it is the thumb-zone panel) and benefits from Stage 3 tuning.
+Built and checked in emulated phone, landscape-phone and tablet windows; **still needs real devices** (see the checklist below).
 
-- [ ] **Touch steering:** drag with the hook held above the finger, tap to cast.
-- [ ] **48 px minimum touch targets** and larger hit areas.
-- [ ] **Portrait layout:** a taller pond, the question pop-up in the lower half (thumb zone), safe-area insets. The stage already supports window shapes down to 3:4; extend that for phones.
-- [ ] **Phone and tablet layouts** for menus, settings and the collection.
-- [ ] **Audio and speech unlock on iOS**, and a performance pass on low-end phones.
-- [ ] **Real-device testing** on at least one iPhone, one Android phone and one tablet.
+- [x] **Touch steering:** a finger on the water casts; keep it down and drag to steer, with the hook held 70 px above the fingertip. Lifting the finger lets the hook sink; a quick tap on a sinking hook pulls it back (`src/gesture.js`).
+- [x] **44 px minimum touch targets:** buttons, checkboxes and radios (24 px, in 44 px rows), selects and sliders; the pop-up's answers are about 60 px tall.
+- [x] **Portrait layout:** on a tall, narrow screen the view is a closer slice of the pond (up to 720 units tall) that follows the hook sideways; the play range is a stretch a little wider than the screen so fish are always near; during a fight the camera keeps the hooked fish in the strip above the pop-up. Safe-area insets are respected, the header is compact, and the interface layer fills the screen.
+- [x] **Phone and tablet layouts** for the menu, settings, collection and break screens; short landscape phones get a compact header and a side-by-side pop-up.
+- [x] **Audio and speech unlock** on the first tap (`touchend`, `pointerup`, `click`), including a silent warm-up utterance for iOS.
+- [x] **Performance pass (light):** fish pictures are cached, the pond art is drawn once, and the camera is the only per-frame change to the scene. A deeper pass needs a real low-end phone.
+- [ ] **Real-device testing:** at least one iPhone, one Android phone and one tablet. Checklist: cast and steer with a finger; quick tap to pull back; pop-up readable and answers easy to hit; fish visible above the pop-up in portrait; rotate the device mid-fight; sound plays after the first tap; read-aloud works (iOS especially); no page scrolling or pull-to-refresh; notch and home-bar areas are clear; add to home screen.
+- [ ] **Follow-ups once seen on devices:** a visible ring or dot under the fingertip, haptics, a "rotate your device" nudge if needed, and an app icon and web-app manifest for "Add to Home Screen".
 
 **Checkpoint:** a child can play a whole round on a phone and a tablet.
 

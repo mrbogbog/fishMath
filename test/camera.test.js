@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import scene from '../src/scene.json' with { type: 'json' };
-import { fullView, cameraTarget, easeCamera, viewBoxAttr, playRange } from '../src/camera.js';
+import { fullView, cameraTarget, easeCamera, viewBoxAttr, playRange, playBounds, viewSize, FIGHT_BOTTOM_PAD } from '../src/camera.js';
 
 const inside = (v) => v.x >= -1e-9 && v.y >= -1e-9 && v.x + v.w <= scene.width + 1e-9 && v.y + v.h <= scene.height + 1e-9;
 const aspect = (v) => v.w / v.h;
@@ -65,18 +65,53 @@ test('viewBox text has four numbers', () => {
   assert.match(viewBoxAttr(cameraTarget(scene, { x: 500, y: 300 }, 1.3)), /^-?\d+(\.\d+)? -?\d+(\.\d+)? \d+(\.\d+)? \d+(\.\d+)?$/);
 });
 
-test('a wider window shows more at the sides, a taller one more above; the play area always fits', () => {
+test('a wider window shows more at the sides, a taller one more above; the play area always fits at its height', () => {
   const wide = fullView(scene, 2.4);
   assert.ok(wide.x < 0 && wide.x + wide.w > scene.width && wide.h === scene.height);
   assert.ok(Math.abs(wide.w / wide.h - 2.4) < 1e-9);
-  const tall = fullView(scene, 1);
+  const tall = fullView(scene, 1.45);
   assert.ok(tall.y < 0 && tall.y + tall.h === scene.height && tall.w === scene.width);
-  assert.ok(Math.abs(tall.w / tall.h - 1) < 1e-9);
+  assert.ok(Math.abs(tall.w / tall.h - 1.45) < 1e-9);
+});
+
+test('a phone in portrait sees a slice of the pond, closer up, that follows the focus', () => {
+  const phone = fullView(scene, 0.5, 500);
+  assert.ok(phone.w < scene.width / 2 && phone.h <= 720 && phone.y + phone.h === scene.height);
+  assert.ok(Math.abs(phone.w / phone.h - 0.5) < 1e-9);
+  assert.ok(Math.abs(phone.x + phone.w / 2 - 500) < 1e-9, 'centered on the focus');
+  assert.equal(fullView(scene, 0.5, -999).x, 0, 'never left of the pond');
+  assert.equal(fullView(scene, 0.5, 9999).x + phone.w, scene.width, 'never right of the pond');
+});
+
+test('the view changes smoothly with the window shape (no jump between portrait and landscape)', () => {
+  let prev = viewSize(scene, 0.5);
+  for (let a = 0.5; a <= 2.5; a += 0.01) {
+    const v = viewSize(scene, a);
+    assert.ok(Math.abs(v.w - prev.w) < 25 && Math.abs(v.h - prev.h) < 25, `jump at ${a.toFixed(2)}`);
+    prev = v;
+  }
+});
+
+test('the play range: all of a wide view, a stretch a bit wider than a phone screen', () => {
+  const wide = playBounds(scene, 2);
+  assert.ok(wide.min < 0 && wide.max > scene.width);
+  const phone = playBounds(scene, 0.5);
+  const v = viewSize(scene, 0.5);
+  assert.ok(phone.max - phone.min >= v.w * 1.5 && phone.max - phone.min < scene.width);
+  assert.ok(Math.abs((phone.min + phone.max) / 2 - scene.width / 2) < 1e-9);
 });
 
 test('extreme window shapes are limited', () => {
-  assert.equal(fullView(scene, 50).w / fullView(scene, 50).h, 3);
-  assert.equal(fullView(scene, 0.01).w / fullView(scene, 0.01).h, 0.75);
+  assert.equal(viewSize(scene, 50).w / viewSize(scene, 50).h, 3);
+  assert.equal(viewSize(scene, 0.01).w / viewSize(scene, 0.01).h, 0.4);
+});
+
+test('on a phone the fight camera can put a deep fish near the top of the screen', () => {
+  const v = cameraTarget(scene, { x: 500, y: 500 }, 1.3, -0.4, 0.5, FIGHT_BOTTOM_PAD);
+  const fishAt = (500 - v.y) / v.h;
+  assert.ok(fishAt > 0.05 && fishAt < 0.2, `fish at ${fishAt}`);
+  const without = cameraTarget(scene, { x: 500, y: 500 }, 1.3, -0.4, 0.5, 0);
+  assert.ok((500 - without.y) / without.h > 0.3, 'clamped at the seabed without the extra room');
 });
 
 test('a zoomed camera keeps the window shape and stays inside the full view', () => {

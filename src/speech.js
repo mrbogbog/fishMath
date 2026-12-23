@@ -25,8 +25,24 @@ export function fullQuestionSpeech(question) {
  */
 export function createSpeaker({ synth, makeUtterance, lang = 'en-US', rate = 0.85 }) {
   const available = Boolean(synth && makeUtterance);
+  let unlocked = false;
   return {
     available,
+    /**
+     * iPhones only allow speech after it has been started from a tap. Call this from a tap handler: it says
+     * nothing, but lets later speech (which starts from a timer) through. Safe to call any number of times.
+     */
+    unlock() {
+      if (!available || unlocked) return;
+      try {
+        const u = makeUtterance(' ');
+        u.volume = 0;
+        synth.speak(u);
+        unlocked = true;
+      } catch {
+        /* ignore */
+      }
+    },
     /** Speak text, replacing anything still being spoken. Returns true if it was handed to the synthesizer. */
     speak(text) {
       if (!available || !text) return false;
