@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SOUND_NAMES, MAX_NOTE_GAIN, soundPlan, planDuration, volumeToGain, createAudio } from '../src/audio.js';
-import { questionSpeech, createSpeaker } from '../src/speech.js';
+import { questionSpeech, createSpeaker, choicesSpeech, fullQuestionSpeech } from '../src/speech.js';
 import { createGenerator, OPERATIONS } from '../src/questions.js';
 import { createRng } from '../src/rng.js';
 import { DEFAULT_SETTINGS, sanitizeSettings } from '../src/settings.js';
@@ -198,4 +198,12 @@ test('sound and reading settings default sensibly and are repaired when invalid'
   assert.equal(sanitizeSettings({ volume: 0.34 }).volume, 0.3);
   assert.equal(sanitizeSettings({ volume: NaN }).volume, DEFAULT_SETTINGS.volume);
   assert.equal(sanitizeSettings({ sound: false, readAloud: true }).sound, false);
+});
+
+test('the answer choices are read out naturally after the question', () => {
+  assert.equal(choicesSpeech({ choices: [3, 12, 13, 14] }), 'Is it 3, 12, 13, or 14?');
+  assert.equal(choicesSpeech({ choices: [12, 13, 14] }), 'Is it 12, 13, or 14?');
+  assert.equal(choicesSpeech({ choices: [5, 6] }), 'Is it 5 or 6?');
+  const q = createGenerator({ level: 'easy', operations: ['add'], choices: 3 }, createRng(4)).next();
+  assert.equal(fullQuestionSpeech(q), `${questionSpeech(q)} ${choicesSpeech(q)}`);
 });

@@ -70,6 +70,7 @@ Settings (saved on the device): math level, operations, number of answer buttons
 - Four math levels (add and subtract to 10, to 20, to 100 with the 2, 5 and 10 tables, and full times tables with division), mixable operations, and plausible wrong answers (off by one, wrong operation, swapped digits).
 - Eight fish species in three size classes. Bigger fish give less time to answer; difficulty comes from pacing, not harder math.
 - Tug-of-war reeling with soft failure, a zoom camera, and catch and escape animations.
+- A bottom-sheet fishing pop-up with a water-tube progress meter, streak cheers (3, 5, 7, 10 in a row), first-time hints, and subtle idle animations (breathing angler, swaying hook, drifting clouds, swaying reeds).
 - A fish collection with silhouettes for undiscovered species and "NEW" markers.
 - Soft synthesized sound effects, read-aloud for pre-readers, and a gentle break reminder.
 - Accessibility: fully playable by keyboard, screen reader announcements, dialog focus handling, reduced-motion support, AA text contrast, and fish that are told apart by shape and pattern rather than color.

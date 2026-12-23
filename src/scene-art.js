@@ -20,10 +20,12 @@ export function anglerPlacement(scene) {
 }
 
 function cloud(x, y, s) {
+  const dur = 50 + ((x * 7 + y * 3) % 40);
   return (
+    `<g class="drift" style="animation-duration:${dur}s;animation-delay:-${(x * 5) % 40}s">` +
     `<g transform="translate(${x} ${y}) scale(${s})" fill="#fff" ${line}>` +
     `<ellipse cx="0" cy="0" rx="34" ry="12"/><ellipse cx="-18" cy="-8" rx="18" ry="12"/><ellipse cx="12" cy="-12" rx="22" ry="14"/></g>` +
-    `<g transform="translate(${x} ${y}) scale(${s})" fill="#fff"><ellipse cx="0" cy="0" rx="32" ry="10"/></g>`
+    `<g transform="translate(${x} ${y}) scale(${s})" fill="#fff"><ellipse cx="0" cy="0" rx="32" ry="10"/></g></g>`
   );
 }
 
@@ -91,7 +93,7 @@ export function sceneBackgroundSvg(scene) {
     const h = 50 + rng() * 60;
     const lean = (rng() - 0.5) * 24;
     const d = `M ${n(x)} ${F - 6} Q ${n(x + lean)} ${n(F - h * 0.5)} ${n(x + lean * 1.5)} ${n(F - h)}`;
-    out.push(`<path d="${d}" fill="none" stroke="${OUTLINE}" stroke-width="9" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#2ee6a0" stroke-width="4" stroke-linecap="round"/>`);
+    out.push(`<g class="sway" style="animation-delay:-${(i * 0.7).toFixed(1)}s"><path d="${d}" fill="none" stroke="${OUTLINE}" stroke-width="9" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#2ee6a0" stroke-width="4" stroke-linecap="round"/></g>`);
   }
 
   // Surface waves (the .wave group is animated sideways by CSS).
@@ -112,6 +114,6 @@ export function anglerSvg(scene) {
 
   const { tx, ty, k } = anglerPlacement(scene);
   const { defs, body } = characterParts('arcade', CHAR_VARIANTS[0], { dock: false, line: false });
-  out.push(`<defs>${defs}</defs><g transform="translate(${n(tx)} ${n(ty)}) scale(${k})">${body}</g>`);
+  out.push(`<defs>${defs}</defs><g class="idle"><g transform="translate(${n(tx)} ${n(ty)}) scale(${k})">${body}</g></g>`);
   return out.join('');
 }

@@ -18,7 +18,7 @@ export function createSession({ species, tuning, relaxed = false, generator }) {
     lockouts: [], // seconds remaining per choice index (0 or missing = available)
     hintRemaining: 0, // after a wrong answer, the correct choice is highlighted for a moment
     flash: null, // { kind: 'correct' | 'wrong', remaining } for brief feedback
-    stats: { correct: 0, wrong: 0 },
+    stats: { correct: 0, wrong: 0, streak: 0 }, // streak: right answers in a row
     result: null, // null while fighting, then 'caught' or 'escaped'
     resultRemaining: 0, // how long the catch/escape animation still has to play
   };
@@ -74,7 +74,7 @@ export function chooseAnswer(session, index, generator) {
       lockouts: [],
       hintRemaining: 0,
       flash: { kind: 'correct', remaining: session.ui.flashSeconds },
-      stats: { ...session.stats, correct: session.stats.correct + 1 },
+      stats: { ...session.stats, correct: session.stats.correct + 1, streak: session.stats.streak + 1 },
     });
   }
   const lockouts = [...session.lockouts];
@@ -85,6 +85,21 @@ export function chooseAnswer(session, index, generator) {
     lockouts,
     hintRemaining: session.ui.hintSeconds,
     flash: { kind: 'wrong', remaining: session.ui.flashSeconds },
-    stats: { ...session.stats, wrong: session.stats.wrong + 1 },
+    stats: { ...session.stats, wrong: session.stats.wrong + 1, streak: 0 },
   });
+}
+
+/**
+ * A cheer for reaching a streak of right answers in a row, or null when this length is not a milestone.
+ * Milestones: 3, 5, 7, 10, then every 5.
+ * @param {number} streak
+ * @returns {string | null}
+ */
+export function streakCheer(streak) {
+  if (streak === 3) return '3 in a row!';
+  if (streak === 5) return '5 in a row! Amazing!';
+  if (streak === 7) return '7 in a row! Wow!';
+  if (streak === 10) return '10 in a row! Superstar!';
+  if (streak > 10 && streak % 5 === 0) return `${streak} in a row! Unstoppable!`;
+  return null;
 }

@@ -77,6 +77,31 @@
       #meterRow .label { flex: 2; }
     }
 
+    /* First-time hint: a speech bubble with a bouncing arrow */
+    #coach { position: absolute; left: 50%; top: 20%; transform: translateX(-50%); max-width: 80%; padding: 0.9em 1.3em; background: #ffe14d; color: #1b0b3a; border: 4px solid #1b0b3a; border-radius: 20px; box-shadow: 0 5px 0 #0d0520; font-size: clamp(15px, 2.7cqw, 28px); font-weight: 900; text-align: center; z-index: 4; animation: coachbob 1.6s ease-in-out infinite; pointer-events: none; }
+    #coach[hidden] { display: none; }
+    #coach i { position: absolute; left: 50%; bottom: -17px; width: 22px; height: 22px; margin-left: -11px; background: #ffe14d; border-right: 4px solid #1b0b3a; border-bottom: 4px solid #1b0b3a; transform: rotate(45deg); }
+    @keyframes coachbob { 50% { transform: translateX(-50%) translateY(-10px); } }
+
+    /* Streak badge over the question */
+    #streak { position: absolute; left: 50%; top: -9cqmin; margin-left: -1px; z-index: 2; padding: 1.2cqmin 4cqmin; background: #ffe14d; color: #1b0b3a; border: 1cqmin solid #1b0b3a; border-radius: 6cqmin; font-size: 6.5cqmin; font-weight: 900; white-space: nowrap; box-shadow: 0 1.2cqmin 0 #0d0520; pointer-events: none; transform: translateX(-50%); }
+    #streak[hidden] { display: none; }
+    #streak.show { animation: streakpop 2.2s both; }
+    @keyframes streakpop { 0% { transform: translateX(-50%) scale(0.3) rotate(-8deg); opacity: 0; } 12% { transform: translateX(-50%) scale(1.15) rotate(3deg); opacity: 1; } 22% { transform: translateX(-50%) scale(1) rotate(-2deg); } 85% { transform: translateX(-50%) scale(1) rotate(-2deg); opacity: 1; } 100% { transform: translateX(-50%) scale(0.9); opacity: 0; } }
+    #side { position: relative; }
+
+    /* Gentle life in the scene: drifting clouds, swaying reeds, a breathing angler who leans into a fight */
+    .drift { animation: drift 60s ease-in-out infinite alternate; }
+    @keyframes drift { to { transform: translateX(46px); } }
+    .sway { transform-box: fill-box; transform-origin: 50% 100%; animation: sway 3.8s ease-in-out infinite alternate; }
+    @keyframes sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+    #angler .idle { transform-box: fill-box; transform-origin: 50% 100%; animation: breathe 3.4s ease-in-out infinite alternate; }
+    @keyframes breathe { from { transform: scale(1, 1) rotate(-0.3deg); } to { transform: scale(1.004, 1.012) rotate(0.3deg); } }
+    #angler.fighting .idle { animation: lean 0.55s ease-in-out infinite alternate; }
+    @keyframes lean { from { transform: rotate(-3.2deg); } to { transform: rotate(-0.8deg) scale(1.004, 1.01); } }
+    #angler.cheer .idle { animation: hop 0.5s ease-out 2; }
+    @keyframes hop { 40% { transform: translateY(-9px) rotate(2deg); } 100% { transform: none; } }
+
     /* Result banner */
     #banner { position: absolute; left: 50%; top: 68%; white-space: nowrap; transform: translate(-50%, -50%); text-align: center; padding: 2cqw 5cqw; background: rgba(45, 20, 99, 0.95); border-radius: 2.4cqw; border: 0.3cqw solid #ffe14d; animation: pop 0.5s cubic-bezier(.2,1.6,.4,1); pointer-events: none; }
     #banner.escaped { border-color: #d7c6ff; }
@@ -85,7 +110,7 @@
     #banner.escaped #bannerSub { color: #d7c6ff; }
     @keyframes pop { from { transform: translate(-50%, -50%) scale(0.5); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
 
-    #confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    #confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 7; }
     #confetti i { position: absolute; width: 1.4cqw; height: 1.4cqw; border-radius: 30%; animation: burst 1.6s ease-out forwards; }
     @keyframes burst { from { transform: translate(0, 0) rotate(0deg); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; } }
 
@@ -148,7 +173,7 @@
     #hearIt[hidden], #letgo[hidden] { display: none; }
     input[type="range"] { vertical-align: middle; width: 160px; }
     @media (prefers-reduced-motion: reduce) {
-      .wave, .choice.locked, #banner { animation: none; }
+      .wave, .choice.locked, #banner, #coach, .drift, .sway, #angler .idle { animation: none !important; }
       #confetti { display: none; }
       #panel { animation: none; transition: none; }
       #tubeFish svg, #meterFill i { animation: none; }
@@ -184,6 +209,7 @@
           <div id="tubeFish" aria-hidden="true"></div>
         </div>
         <div id="side">
+          <div id="streak" hidden role="status"></div>
           <div id="question" aria-live="polite"></div>
           <div id="choices" role="group" aria-label="Answer choices"></div>
           <div id="meterRow">
@@ -196,6 +222,7 @@
     </div>
 
     <div id="ui">
+      <div id="coach" hidden><span id="coachText"></span><i aria-hidden="true"></i></div>
     <div id="banner" hidden><div id="bannerTitle"></div><div id="bannerSub"></div></div>
     </div>
 
@@ -237,6 +264,7 @@
       </fieldset>
       <fieldset class="group"><legend>Help</legend>
         <label class="opt"><input type="checkbox" id="setRelaxed"> Relaxed Mode <small>(the fish never pulls back, so there is no time pressure)</small></label>
+        <label class="opt"><button type="button" class="secondary" id="showHints">Show the first-time hints again</button></label>
         <label class="opt"><input type="checkbox" id="setAssist"> Steering help <small>(bigger hook, and fish swim toward it)</small></label>
       </fieldset>
       <fieldset class="group"><legend>Display</legend>

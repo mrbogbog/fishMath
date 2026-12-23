@@ -20,6 +20,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   volume: 0.6, // 0 to 1, in steps of 0.1
   fishScale: 0.6, // how large the fish are drawn, as a multiple of the roster's base size (0.4 to 1.2)
   fishScaleVersion: 2, // which size baseline fishScale was saved against (keep equal to FISH_SCALE.version)
+  seenIntro: false, // the first-time hints (how to cast and steer) have been shown
   readAloud: false, // speak each question automatically (there is always a "Hear it" button too)
 });
 
@@ -43,6 +44,7 @@ export function sanitizeSettings(raw) {
     // Sizes saved before the 60% baseline (no fishScaleVersion) are dropped so everyone starts at the new default.
     fishScale: r.fishScaleVersion === FISH_SCALE.version && typeof r.fishScale === 'number' && Number.isFinite(r.fishScale) ? Math.round(Math.round(Math.min(FISH_SCALE.max, Math.max(FISH_SCALE.min, r.fishScale)) / FISH_SCALE.step) * FISH_SCALE.step * 100) / 100 : d.fishScale,
     fishScaleVersion: FISH_SCALE.version,
+    seenIntro: typeof r.seenIntro === 'boolean' ? r.seenIntro : d.seenIntro,
     readAloud: typeof r.readAloud === 'boolean' ? r.readAloud : d.readAloud,
   };
 }

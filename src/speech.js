@@ -7,6 +7,19 @@ export function questionSpeech(question) {
   return `What is ${question.spokenText}?`;
 }
 
+/** The answer choices read out, e.g. "Is it 12, 13, or 14?" */
+export function choicesSpeech(question) {
+  const c = question.choices.map(String);
+  if (c.length < 2) return `Is it ${c[0]}?`;
+  if (c.length === 2) return `Is it ${c[0]} or ${c[1]}?`;
+  return `Is it ${c.slice(0, -1).join(', ')}, or ${c[c.length - 1]}?`;
+}
+
+/** The whole thing: the question, then the choices. */
+export function fullQuestionSpeech(question) {
+  return `${questionSpeech(question)} ${choicesSpeech(question)}`;
+}
+
 /**
  * @param {{synth: {speak: Function, cancel: Function} | null, makeUtterance: (text: string) => object, lang?: string, rate?: number}} options
  */

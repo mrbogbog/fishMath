@@ -3,7 +3,7 @@
 // settings.js, collection.js and storage.js; this file only wires them to the page.
 
 import { createWorld, stepWorld, hookedFish, releaseFish, catchFish, isRoundOver } from './world.js';
-import { createSession, stepSession, chooseAnswer, isLocked, isDraining, isSessionDone } from './fight-session.js';
+import { createSession, stepSession, chooseAnswer, isLocked, isDraining, isSessionDone, streakCheer } from './fight-session.js';
 import { createGenerator } from './questions.js';
 import { fishAnchor, fishCollider } from './fish-render.js';
 import { fishStyledSvg, FISH_PAD } from './art.js';
@@ -14,7 +14,7 @@ import { recordCatch, markAllSeen, emptyCollection } from './collection.js';
 import { collectionHtml } from './collection-view.js';
 import { createStore } from './storage.js';
 import { createAudio } from './audio.js';
-import { createSpeaker, questionSpeech } from './speech.js';
+import { createSpeaker, fullQuestionSpeech } from './speech.js';
 import { createRng } from './rng.js';
 import presets from './presets.js';
 
@@ -225,6 +225,10 @@ $('screen-settings').addEventListener('change', (e) => {
   else if (t.id === 'setSound') applySettings({ ...settings, sound: t.checked });
   else if (t.id === 'setReadAloud') applySettings({ ...settings, readAloud: t.checked });
 });
+$('showHints').addEventListener('click', () => {
+  applySettings({ ...settings, seenIntro: false });
+  $('showHints').textContent = 'The hints will show on your next cast';
+});
 $('setFishScale').addEventListener('input', (e) => {
   applySettings({ ...settings, fishScale: Number(e.target.value) / 100 });
   $('fishScaleText').textContent = `${Math.round(settings.fishScale * 100)}%`;
@@ -294,7 +298,7 @@ $('newPond').addEventListener('click', () => {
   world = newWorld();
 });
 $('hearIt').addEventListener('click', () => {
-  if (session) speaker.speak(questionSpeech(session.question));
+  if (session) speaker.speak(fullQuestionSpeech(session.question));
 });
 $('letgo').addEventListener('click', () => {
   if (!session || session.result) return;
@@ -306,12 +310,17 @@ function answerWith(index) {
   if (!session) return;
   const before = session;
   session = chooseAnswer(session, index, generator);
-  if (session.stats.correct > before.stats.correct) audio.play('correct');
+  if (session.stats.correct > before.stats.correct) {
+    audio.play('correct');
+    const cheer = streakCheer(session.stats.streak);
+    if (cheer) celebrateStreak(cheer);
+  }
   else if (session.stats.wrong > before.stats.wrong) audio.play('wrong');
 }
 
 // --- Fight lifecycle ---
 function startSession() {
+  if (!settings.seenIntro) applySettings({ ...settings, seenIntro: true }); // they have found their way: stop the hints
   const fish = hookedFish(world);
   const species = world.speciesById[fish.speciesId];
   generator = createGenerator(generatorSettings(settings), rng);
@@ -334,6 +343,19 @@ function finishSession() {
   endSession();
 }
 
+// --- First-time hints: shown until the first fish bites ---
+const coarse = window.matchMedia?.('(pointer: coarse)').matches;
+function drawCoach() {
+  const el = $('coach');
+  const show = !settings.seenIntro && !screen && !session;
+  el.hidden = !show;
+  if (!show) return;
+  const text = world.hook.phase === 'idle'
+    ? `${coarse ? 'Tap' : 'Click'} the water to cast your line!`
+    : `Steer the hook to a fish. ${coarse ? 'Drag your finger' : 'Move the mouse or use the arrow keys'}!`;
+  if ($('coachText').textContent !== text) $('coachText').textContent = text;
+}
+
 // --- Panel and banner ---
 let builtQuestion = null;
 let tubeFor = null; // the fight whose fish is drawn in the progress tube
@@ -342,11 +364,15 @@ const ENCOURAGE = ['Nice!', 'Great!', 'Got it!', 'Yes!', 'Awesome!'];
 function drawPanel() {
   const panel = $('panel');
   panel.hidden = !session;
-  if (!session) return;
+  if (!session) {
+    $('angler').classList.remove('fighting', 'cheer');
+    $('streak').hidden = true;
+    return;
+  }
   const q = session.question;
   if (builtQuestion !== q) {
     builtQuestion = q;
-    if (settings.readAloud && !screen) speaker.speak(questionSpeech(q));
+    if (settings.readAloud && !screen) speaker.speak(fullQuestionSpeech(q));
     $('question').innerHTML = `<span>${q.text}</span><span>= ?</span>`;
     $('question').classList.toggle('long', q.text.length > 6);
     $('choices').classList.toggle('four', q.choices.length > 3);
@@ -371,6 +397,8 @@ function drawPanel() {
   $('meter').setAttribute('aria-valuenow', String(pct));
   panel.classList.toggle('draining', isDraining(session));
   panel.classList.toggle('done', Boolean(session.result));
+  $('angler').classList.toggle('fighting', !session.result);
+  $('angler').classList.toggle('cheer', session.result === 'caught');
   panel.classList.toggle('flash-correct', session.flash?.kind === 'correct');
   panel.classList.toggle('flash-wrong', session.flash?.kind === 'wrong');
 
@@ -418,11 +446,28 @@ function drawBanner() {
   announce(`${$('bannerTitle').textContent} ${$('bannerSub').textContent}`);
 }
 
+// A streak of right answers: a badge pops over the question, a chime plays, and confetti bursts from the tube.
+function celebrateStreak(text) {
+  const badge = $('streak');
+  badge.textContent = `\u2605 ${text}`;
+  badge.hidden = false;
+  badge.classList.remove('show');
+  void badge.offsetWidth; // restart the animation
+  badge.classList.add('show');
+  clearTimeout(celebrateStreak.timer);
+  celebrateStreak.timer = setTimeout(() => { badge.hidden = true; }, 2200);
+  audio.play('chime');
+  const tube = $('meter').getBoundingClientRect();
+  const st = $('stage').getBoundingClientRect();
+  confettiAtPercent(((tube.left + tube.width / 2 - st.left) / st.width) * 100, ((tube.top + tube.height * 0.45 - st.top) / st.height) * 100);
+}
+
 // Confetti burst over a world position. Uses the current view to find where that is on screen.
 const CONFETTI_COLORS = ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#D55E00', '#CC79A7'];
 function spawnConfetti(wx, wy) {
-  const left = ((wx - view.x) / view.w) * 100;
-  const top = ((wy - view.y) / view.h) * 100;
+  confettiAtPercent(((wx - view.x) / view.w) * 100, ((wy - view.y) / view.h) * 100);
+}
+function confettiAtPercent(left, top) {
   const layer = $('confetti');
   for (let i = 0; i < 22; i++) {
     const el = document.createElement('i');
@@ -515,7 +560,11 @@ function drawFish() {
 
 function drawHook() {
   const tip = scene.hook.rodTip;
-  const h = world.hook;
+  // A hook hanging at rest sways a little, like a real one.
+  const idle = world.hook.phase === 'idle' && !reduceMotion();
+  const h = idle
+    ? { ...world.hook, x: world.hook.x + Math.sin(world.time * 1.3) * 2.2, y: world.hook.y + Math.sin(world.time * 1.9) * 1.2 }
+    : world.hook;
   const dist = Math.hypot(h.x - tip.x, h.y - tip.y);
   // The line is taut during a fight and a little slack otherwise.
   const sag = h.phase === 'hooked' ? 2 : Math.min(24, dist * 0.06);
@@ -635,6 +684,7 @@ function frame(now) {
   drawDebug();
   drawCamera(dt);
   drawPanel();
+  drawCoach();
   drawBanner();
   updateStatus();
   drawOverlay();
@@ -649,6 +699,7 @@ if (params.has('debug')) window.__game = {
   set world(w) { world = w; },
   get session() { return session; },
   set session(s) { session = s; },
+  set generator(g) { generator = g; },
   get settings() { return settings; },
   get collection() { return collection; },
   get screen() { return screen; },

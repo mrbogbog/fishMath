@@ -141,3 +141,24 @@ test('session functions never mutate their input', () => {
   chooseAnswer(session, wrongIndex(session), generator);
   assert.deepEqual(session, snapshot);
 });
+
+test('the streak counts right answers in a row and resets on a wrong one', async () => {
+  const { streakCheer } = await import('../src/fight-session.js');
+  assert.equal(streakCheer(2), null);
+  assert.equal(streakCheer(3), '3 in a row!');
+  assert.equal(streakCheer(4), null);
+  assert.match(streakCheer(5), /^5 in a row/);
+  assert.match(streakCheer(10), /Superstar/);
+  assert.equal(streakCheer(11), null);
+  assert.match(streakCheer(15), /^15 in a row/);
+});
+
+test('the session tracks the streak: up on right answers, back to zero on a wrong one', () => {
+  const { session, generator } = setup({ id: 'trout', relaxed: true });
+  let s = chooseAnswer(session, session.question.correctIndex, generator);
+  s = chooseAnswer(s, s.question.correctIndex, generator);
+  assert.equal(s.stats.streak, 2);
+  s = chooseAnswer(s, wrongIndex(s), generator);
+  assert.equal(s.stats.streak, 0);
+  assert.equal(s.stats.correct, 2);
+});

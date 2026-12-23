@@ -81,6 +81,8 @@ const TEXT_PAIRS = [
   ['danger button text', '#ffffff', '#c0392b', 4.5],
   ['NEW badge', '#1b0b3a', '#ffe14d', 4.5],
   ['count badge', '#1b0b3a', '#ffe14d', 4.5],
+  ['first-time hint bubble', '#1b0b3a', '#ffe14d', 4.5],
+  ['streak badge', '#1b0b3a', '#ffe14d', 4.5],
   ['banner title', '#ffffff', '#2d1463', 4.5],
   ['banner subtitle', '#ffe14d', '#2d1463', 4.5],
 ];
