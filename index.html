@@ -29,29 +29,53 @@
     #ui { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: min(100cqw, 166.67cqh); aspect-ratio: 5 / 3; container-type: inline-size; pointer-events: none; }
     #ui > * { pointer-events: auto; }
 
-    /* Question panel (top right, over the sky) */
-    #panel { position: absolute; top: 1.2cqw; left: 38cqw; right: 1.4cqw; padding: 0.9cqw 1.3cqw 0.8cqw; background: rgba(45, 20, 99, 0.95); border-radius: 1.6cqw; border: 0.25cqw solid #ffffff; box-shadow: 0 0.4cqw 1.6cqw rgba(0,0,0,0.35); }
+    /* Fishing pop-up: a bottom sheet (design 2 "Bottom Sheet"). A tall water tube on the left shows the reeling progress,
+       the question and answers fill the rest. Everything inside is sized in cqmin (the smaller side of the sheet), so it scales from phones to desktops. */
+    @property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
+    #panel { position: absolute; left: 0; right: 0; bottom: 0; margin: 0 auto; width: min(100cqw, 560px); height: min(82cqh, 760px); z-index: 5; box-sizing: border-box; padding: 12px 10px 10px; background: #2d1463; border: 4px solid #ffffff; border-bottom: 0; border-radius: 30px 30px 0 0; box-shadow: 0 -6px 0 rgba(13, 5, 32, 0.6); animation: sheetUp 0.55s cubic-bezier(.2, 1.2, .3, 1) both; transition: --p 0.3s ease-out, transform 0.35s ease-in; }
     #panel[hidden], #banner[hidden] { display: none; }
+    @keyframes sheetUp { from { transform: translateY(100%); } }
+    #panel.done { transform: translateY(105%); }
     #panel.flash-correct { border-color: #2ee6c5; }
     #panel.flash-wrong { border-color: #ff9f1c; }
-    #qrow { display: flex; align-items: center; gap: 1.2cqw; }
-    #question { font-family: 'Trebuchet MS', 'Arial Rounded MT Bold', Arial, sans-serif; font-style: normal; text-transform: none; flex: 0 0 auto; min-width: 15.5cqw; font-size: 4.2cqw; font-weight: 800; letter-spacing: 0.05cqw; white-space: nowrap; }
-    #choices { flex: 1; display: flex; gap: 1cqw; }
-    .choice { flex: 1; position: relative; font-size: 4cqw; font-weight: 800; padding: 0.7cqw 0; border-radius: 1.3cqw; background: #ffffff; color: #1b0b3a; border: 0.4cqw solid #1b0b3a; box-shadow: 0 0.5cqw 0 #0d0520; min-height: 6.4cqw; }
+    #panel::before { content: ""; position: absolute; top: 6px; left: 50%; width: 46px; height: 6px; margin-left: -23px; border-radius: 3px; background: #d7c6ff; }
+    #sheetin { container-type: size; width: 100%; height: 100%; display: grid; grid-template-columns: 15cqmin 1fr; gap: 3cqmin; padding-top: 2.5cqmin; box-sizing: border-box; }
+    #meter { position: relative; border: 0.9cqmin solid #ffffff; border-radius: 8cqmin; background: #1b0b3a; overflow: hidden; }
+    #meterFill { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--p) * 100%); background: linear-gradient(#ffffff 0.9cqmin, #2ee6c5 0.9cqmin); }
+    #panel.draining #meterFill { background: linear-gradient(#ffffff 0.9cqmin, transparent 0.9cqmin), repeating-linear-gradient(135deg, #ffe14d 0 2.4cqmin, #ff9f1c 2.4cqmin 4.8cqmin); }
+    #meterFill i { position: absolute; bottom: 0; width: 2.2cqmin; height: 2.2cqmin; border-radius: 50%; background: #ffffff; opacity: 0.8; animation: bubble 2.4s linear infinite; }
+    #meterFill i:nth-child(1) { left: 22%; } #meterFill i:nth-child(2) { left: 56%; animation-delay: -0.9s; width: 1.5cqmin; height: 1.5cqmin; } #meterFill i:nth-child(3) { left: 74%; animation-delay: -1.6s; }
+    @keyframes bubble { from { transform: translateY(0); opacity: 0.8; } to { transform: translateY(-60cqmin); opacity: 0; } }
+    #tubeFish { position: absolute; left: 50%; width: 22cqmin; margin-left: -11cqmin; bottom: calc(var(--p) * (100% - 22cqmin)); transform: rotate(-90deg); }
+    #tubeFish svg { display: block; width: 100%; height: auto; overflow: visible; animation: tug 0.45s infinite alternate ease-in-out; }
+    @keyframes tug { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+    #side { display: flex; flex-direction: column; gap: 2.5cqmin; min-height: 0; min-width: 0; }
+    #question { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: 'Trebuchet MS', 'Arial Rounded MT Bold', Arial, sans-serif; font-style: normal; text-transform: none; font-size: 13cqmin; line-height: 1.02; font-weight: 900; letter-spacing: 0.2cqmin; white-space: nowrap; min-height: 0; }
+    #question.long { font-size: 10cqmin; }
+    #question span { display: block; }
+    #choices { display: flex; flex-direction: column; gap: 2.2cqmin; }
+    #choices.four { display: grid; grid-template-columns: 1fr 1fr; }
+    .choice { position: relative; font-size: 10cqmin; font-weight: 900; border-radius: 4.5cqmin; background: #ffffff; color: #1b0b3a; border: 1cqmin solid #1b0b3a; box-shadow: 0 1.3cqmin 0 #0d0520; min-height: 16cqmin; padding: 0; }
     #panel.done #choices { opacity: 0.35; pointer-events: none; }
     .choice:hover:not(:disabled) { background: #fff7b8; border-color: #ffe14d; }
-    .choice .key { position: absolute; top: 0.25cqw; left: 0.6cqw; font-size: 1.4cqw; font-weight: 600; opacity: 0.6; }
+    .choice .key { position: absolute; top: 0.8cqmin; left: 1.6cqmin; font-size: 3.4cqmin; font-weight: 600; opacity: 0.6; }
     .choice.locked { background: #6b5a9e; color: #ffffff; border-color: #4a3b7a; box-shadow: none; animation: shake 0.35s; text-decoration: line-through; }
-    .choice.hint { background: #ffe14d; border-color: #ff9f1c; box-shadow: 0 0 0 0.45cqw #ffffff; }
-    .choice.hint::after { content: "\2605"; position: absolute; top: 0.2cqw; right: 0.7cqw; font-size: 1.8cqw; color: #1b0b3a; }
-    @keyframes shake { 20% { transform: translateX(-0.6cqw); } 40% { transform: translateX(0.6cqw); } 60% { transform: translateX(-0.4cqw); } 80% { transform: translateX(0.4cqw); } }
-    #meterRow { display: flex; align-items: center; gap: 1cqw; margin-top: 0.7cqw; }
-    #meter { flex: 1; height: 1.5cqw; border-radius: 1cqw; background: #1b0b3a; border: 0.3cqw solid #ffffff; overflow: hidden; }
-    #meterFill { height: 100%; width: 0; background: #2ee6c5; border-radius: 1cqw; transition: width 0.25s ease-out; }
-    #panel.draining #meterFill { background: repeating-linear-gradient(135deg, #ffe14d 0 1cqw, #ff9f1c 1cqw 2cqw); }
-    #meterRow .label { font-size: 1.5cqw; min-width: 24cqw; color: #d7c6ff; }
-    #letgo { font-size: 1.4cqw; padding: 0.3cqw 1.2cqw; background: #2d1463; border: 0.25cqw solid #d7c6ff; color: #d7c6ff; box-shadow: none; border-radius: 1cqw; }
-    #letgo:hover { background: #3a1a7c; }
+    .choice.hint { background: #ffe14d; border-color: #ff9f1c; box-shadow: 0 0 0 1.2cqmin #ffffff; }
+    .choice.hint::after { content: "\2605"; position: absolute; top: 0.6cqmin; right: 2cqmin; font-size: 5cqmin; color: #1b0b3a; }
+    @keyframes shake { 20% { transform: translateX(-1.6cqmin); } 40% { transform: translateX(1.6cqmin); } 60% { transform: translateX(-1cqmin); } 80% { transform: translateX(1cqmin); } }
+    #meterRow { display: flex; align-items: center; gap: 2cqmin; flex-wrap: wrap; }
+    #meterRow .label { flex: 1 1 100%; font-size: 4.4cqmin; min-height: 5.4cqmin; color: #d7c6ff; text-align: center; }
+    #letgo, #hearIt { flex: 1; font-size: 4.2cqmin; min-height: 11.5cqmin; padding: 0 2cqmin; background: #2d1463; border: 0.7cqmin solid #d7c6ff; color: #d7c6ff; box-shadow: none; border-radius: 4cqmin; }
+    #letgo:hover, #hearIt:hover { background: #3a1a7c; }
+    /* Short, wide windows (a phone on its side): question and answers sit side by side. */
+    @container (max-height: 520px) and (min-aspect-ratio: 3 / 2) {
+      #panel { width: min(100cqw, 760px); height: 94cqh; }
+      #side { display: grid; grid-template-columns: 1fr 1.25fr; grid-template-rows: 1fr auto; column-gap: 3cqmin; }
+      #question { grid-column: 1; grid-row: 1; }
+      #choices { grid-column: 2; grid-row: 1; align-self: center; }
+      #meterRow { grid-column: 1 / -1; grid-row: 2; flex-wrap: nowrap; }
+      #meterRow .label { flex: 2; }
+    }
 
     /* Result banner */
     #banner { position: absolute; left: 50%; top: 68%; white-space: nowrap; transform: translate(-50%, -50%); text-align: center; padding: 2cqw 5cqw; background: rgba(45, 20, 99, 0.95); border-radius: 2.4cqw; border: 0.3cqw solid #ffe14d; animation: pop 0.5s cubic-bezier(.2,1.6,.4,1); pointer-events: none; }
@@ -114,7 +138,6 @@
     /* Arcade Pop headings */
     header .title, .card h1, .card h2, #overlay h2, #bannerTitle { font-family: 'Arial Black', Impact, sans-serif; font-style: italic; text-transform: uppercase; }
     .card { border-width: 4px; box-shadow: 0 8px 0 #0d0520; }
-    #panel { border-width: 0.35cqw; }
     #banner { border-width: 0.4cqw; }
     fieldset.group { border-width: 2px; }
 
@@ -122,14 +145,13 @@
     :focus-visible { outline: 3px solid #ffe14d; outline-offset: 2px; }
     .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
     header button { min-height: 40px; }
-    #hearIt { font-size: 1.4cqw; padding: 0.3cqw 1.2cqw; background: #2d1463; border: 0.25cqw solid #d7c6ff; color: #d7c6ff; box-shadow: none; border-radius: 1cqw; }
-    #hearIt:hover { background: #3a1a7c; }
     #hearIt[hidden], #letgo[hidden] { display: none; }
     input[type="range"] { vertical-align: middle; width: 160px; }
     @media (prefers-reduced-motion: reduce) {
       .wave, .choice.locked, #banner { animation: none; }
       #confetti { display: none; }
-      #meterFill { transition: none; }
+      #panel { animation: none; transition: none; }
+      #tubeFish svg, #meterFill i { animation: none; }
     }
   </style>
 </head>
@@ -155,20 +177,25 @@
     </svg>
     <div id="confetti"></div>
 
-    <div id="ui">
     <div id="panel" hidden>
-      <div id="qrow">
-        <div id="question" aria-live="polite"></div>
-        <div id="choices" role="group" aria-label="Answer choices"></div>
-      </div>
-      <div id="meterRow">
-        <div id="meter" role="progressbar" aria-label="Reeling progress" aria-valuemin="0" aria-valuemax="100"><div id="meterFill"></div></div>
-        <span class="label" id="panelHint"></span>
-        <button id="hearIt" type="button" aria-label="Hear the question read aloud">Hear it</button>
-        <button id="letgo" type="button">Let it go</button>
+      <div id="sheetin">
+        <div id="meter" role="progressbar" aria-label="Reeling progress" aria-valuemin="0" aria-valuemax="100">
+          <div id="meterFill"><i></i><i></i><i></i></div>
+          <div id="tubeFish" aria-hidden="true"></div>
+        </div>
+        <div id="side">
+          <div id="question" aria-live="polite"></div>
+          <div id="choices" role="group" aria-label="Answer choices"></div>
+          <div id="meterRow">
+            <span class="label" id="panelHint"></span>
+            <button id="hearIt" type="button" aria-label="Hear the question read aloud">Hear it</button>
+            <button id="letgo" type="button">Let it go</button>
+          </div>
+        </div>
       </div>
     </div>
 
+    <div id="ui">
     <div id="banner" hidden><div id="bannerTitle"></div><div id="bannerSub"></div></div>
     </div>
 

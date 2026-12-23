@@ -31,12 +31,11 @@ Small, low-risk, and unblocks sharing the game with testers.
 
 All of this touches the same panel and the main screen, so build it together.
 
-- [ ] **More prominent fishing pop-up.** Replace the small strip at the top with a larger, central pop-up for the question, answers and progress meter, easier to see and tap, while keeping the fish and line visible.
+- [x] **More prominent fishing pop-up:** built as the "Bottom Sheet" (tester pick): a sheet slides up with a water tube that fills as the fish is reeled in (the reel/progress animation), large upright question, big answer buttons. Sized in `cqmin` so it scales from phones to desktops; short wide windows put the answers beside the question. **Follow-ups for Stage 4:** in portrait the sheet hides the fight view, so the fight camera should shift the fish into the visible top strip; and check the sheet on real phones.
 - [ ] **A first-run hint** or tutorial for the very first cast.
 - [ ] **Read answer choices aloud**, not only the question.
 - [ ] **Streak celebrations** for several correct answers in a row (only a short "Nice!" appears now).
-- [ ] **Escape animation:** the spec says the fish "waves and swims off". Today it dives, then swims away fast.
-- [ ] **Idle and reel animations for the angler** (open question from the spec; the character is a static drawing now).
+- [ ] **Idle and reel animations for the angler** (the reeling *progress* animation is done in the pop-up; this is the angler figure itself) (open question from the spec; the character is a static drawing now).
 
 **Checkpoint:** play a full round on desktop and confirm the question is easy to read and answer at a glance.
 

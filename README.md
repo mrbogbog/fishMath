@@ -42,6 +42,7 @@ Prints sample questions with their answer choices. Options: `--level`, `--ops ad
 | `/?seed=123` | The same pond every time (the seed controls fish and questions) |
 | `/?debug` | Adds a "Hitboxes" checkbox that draws bite and magnet areas, and exposes `window.__game` in the console (development only) |
 | `/debug/fish.html` | Every fish at in-game scale, with animation, flip and grayscale toggles |
+| `/design/popup-proposals.html` | Eight working proposals for the fishing pop-up (look, entrance animation and progress style), phone-sized, with a vote form |
 | `/design/proposals.html` | Four visual-style proposals each for the interface, the angler and the fish, with a vote form for testers |
 
 ### Hosting on GitHub Pages

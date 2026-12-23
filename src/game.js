@@ -336,6 +336,7 @@ function finishSession() {
 
 // --- Panel and banner ---
 let builtQuestion = null;
+let tubeFor = null; // the fight whose fish is drawn in the progress tube
 const ENCOURAGE = ['Nice!', 'Great!', 'Got it!', 'Yes!', 'Awesome!'];
 
 function drawPanel() {
@@ -346,7 +347,9 @@ function drawPanel() {
   if (builtQuestion !== q) {
     builtQuestion = q;
     if (settings.readAloud && !screen) speaker.speak(questionSpeech(q));
-    $('question').textContent = `${q.text} = ?`;
+    $('question').innerHTML = `<span>${q.text}</span><span>= ?</span>`;
+    $('question').classList.toggle('long', q.text.length > 6);
+    $('choices').classList.toggle('four', q.choices.length > 3);
     $('choices').innerHTML = '';
     q.choices.forEach((value, i) => {
       const b = document.createElement('button');
@@ -364,7 +367,7 @@ function drawPanel() {
   });
 
   const pct = Math.round(session.fight.progress * 100);
-  $('meterFill').style.width = `${pct}%`;
+  panel.style.setProperty('--p', session.fight.progress.toFixed(3));
   $('meter').setAttribute('aria-valuenow', String(pct));
   panel.classList.toggle('draining', isDraining(session));
   panel.classList.toggle('done', Boolean(session.result));
@@ -372,6 +375,10 @@ function drawPanel() {
   panel.classList.toggle('flash-wrong', session.flash?.kind === 'wrong');
 
   const species = world.speciesById[session.speciesId];
+  if (tubeFor !== session.uid) {
+    tubeFor = session.uid;
+    $('tubeFish').innerHTML = fishStyledSvg(species, 'arcade', { pxPerUnit: 0.5 }).replace(/ width="[^"]*" height="[^"]*"/, '');
+  }
   let hint = `Reel in the ${species.name}!`;
   if (session.result) hint = '';
   else if (session.flash?.kind === 'correct') hint = ENCOURAGE[session.stats.correct % ENCOURAGE.length];

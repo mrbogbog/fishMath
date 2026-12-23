@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fishing Math Game: fishing pop-up proposals</title>
+  <style>
+    :root { --bg: #1b0b3a; --panel: #2d1463; --accent: #ffe14d; --pink: #ff3d81; --teal: #2ee6c5; --shadow: #0d0520; --muted: #d7c6ff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: #fff; font: 16px/1.5 'Trebuchet MS', 'Arial Rounded MT Bold', system-ui, sans-serif; }
+    header.top, main, footer.vote { max-width: 1320px; margin: 0 auto; padding: 0 20px; }
+    header.top { padding-top: 28px; }
+    h1 { font: italic 900 34px/1.1 'Arial Black', Impact, sans-serif; text-transform: uppercase; margin: 0 0 8px; }
+    h2 { font: italic 900 22px/1.1 'Arial Black', Impact, sans-serif; text-transform: uppercase; margin: 0; }
+    p { margin: 0 0 10px; }
+    .lead { color: var(--muted); max-width: 900px; }
+    ul.rules { color: var(--muted); max-width: 900px; padding-left: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 22px; padding: 18px 0 30px; }
+    .card { background: var(--panel); border: 4px solid #fff; border-radius: 18px; padding: 14px; box-shadow: 0 6px 0 var(--shadow); }
+    .card h3 { font: italic 900 19px/1.15 'Arial Black', Impact, sans-serif; text-transform: uppercase; margin: 0 0 6px; color: var(--accent); }
+    .card dl { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
+    .card dt { float: left; clear: left; width: 82px; color: #fff; font-weight: 700; }
+    .card dd { margin: 0 0 3px 82px; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+    label.pick { display: inline-flex; gap: 6px; align-items: center; background: var(--bg); border: 3px solid #fff; border-radius: 12px; padding: 4px 10px; cursor: pointer; font-weight: 700; font-size: 14px; }
+    label.pick:has(input:checked) { background: var(--accent); color: var(--bg); }
+    button.act { font: inherit; font-weight: 800; padding: 6px 14px; border-radius: 12px; border: 3px solid #fff; background: var(--pink); color: var(--bg); cursor: pointer; box-shadow: 0 4px 0 var(--shadow); }
+    button.quiet { background: var(--panel); color: var(--muted); border-color: var(--muted); }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    footer.vote { padding-bottom: 50px; }
+    footer.vote .box { background: var(--panel); border: 4px solid #fff; border-radius: 18px; padding: 16px; box-shadow: 0 6px 0 var(--shadow); }
+    textarea { width: 100%; min-height: 70px; border-radius: 10px; border: 3px solid #fff; padding: 8px; font: inherit; }
+    #copied { color: var(--teal); font-weight: 700; }
+    .note { color: var(--muted); font-size: 14px; }
+
+    /* ---- Phone frame (portrait, 300 x 560) ---- */
+    .phone { --p: 0; position: relative; width: 300px; height: 560px; border: 4px solid #fff; border-radius: 30px; overflow: hidden; background: var(--bg); box-shadow: 0 8px 0 var(--shadow); margin: 0 auto; perspective: 900px; }
+    .phone .bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .phone .dim { position: absolute; inset: 0; background: rgba(27, 11, 58, 0.35); }
+    .phone .pop { position: absolute; }
+    .phone svg.fi { display: block; width: 100%; height: auto; overflow: visible; }
+    .qtext { font-weight: 900; font-size: 54px; line-height: 1.02; text-align: center; letter-spacing: 1px; white-space: nowrap; }
+    .qtext span { display: block; }
+    .qtext.bump { animation: bump 0.4s cubic-bezier(.2, 1.6, .4, 1); }
+    .ans { font: inherit; font-weight: 900; font-size: 34px; min-height: 66px; border-radius: 18px; border: 4px solid #1b0b3a; background: #fff; color: #1b0b3a; box-shadow: 0 5px 0 var(--shadow); cursor: pointer; }
+    .ans:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--shadow); }
+    .ans.right { background: var(--teal); }
+    .ans.wrong { background: #6b5a9e; color: #fff; animation: shake 0.35s; }
+    .ans[hidden] { display: none; }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+    .caught { position: absolute; inset: 0; z-index: 9; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; background: rgba(27, 11, 58, 0.88); animation: fade 0.3s; }
+    .caught[hidden] { display: none; }
+    .caught b { font: italic 900 46px/1 'Arial Black', Impact, sans-serif; text-transform: uppercase; color: var(--accent); animation: bump 0.6s cubic-bezier(.2, 1.6, .4, 1); text-shadow: 0 4px 0 var(--shadow); }
+    @keyframes bump { 0% { transform: scale(0.6); } 100% { transform: scale(1); } }
+    @keyframes shake { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+    @keyframes fade { from { opacity: 0; } }
+    @keyframes bob { 50% { transform: translateY(-7px); } }
+    @keyframes tug { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+
+    /* 1. Spring Card */
+    .v1 .pop { left: 12px; right: 12px; top: 66px; bottom: 24px; background: var(--panel); border: 4px solid #fff; border-radius: 26px; padding: 14px; display: flex; flex-direction: column; gap: 12px; animation: spring 0.7s cubic-bezier(.2, 1.4, .4, 1) both; box-shadow: 0 6px 0 var(--shadow); }
+    @keyframes spring { 0% { transform: scale(0.2) rotate(-6deg); opacity: 0; } 60% { transform: scale(1.06) rotate(1deg); opacity: 1; } 100% { transform: none; } }
+    .v1 .track { position: relative; height: 62px; flex: none; }
+    .v1 .track .line { position: absolute; left: 30px; right: 0; top: 50%; height: 4px; margin-top: -2px; background: #fff; border-radius: 2px; }
+    .v1 .track .endm { position: absolute; left: 0; top: 50%; width: 30px; margin-top: -20px; }
+    .v1 .track .fishbob { position: absolute; top: 50%; width: 64px; margin-top: -18px; left: calc(30px + (1 - var(--p)) * (100% - 30px - 64px)); }
+    .v1 .track .fishbob svg { animation: tug 0.45s infinite alternate ease-in-out; }
+    .v1 .qtext { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 60px; }
+
+    /* 2. Bottom Sheet */
+    .v2 .pop { left: 0; right: 0; bottom: 0; height: 82%; background: var(--panel); border-top: 4px solid #fff; border-radius: 30px 30px 0 0; padding: 22px 12px 14px; display: grid; grid-template-columns: 58px 1fr; gap: 12px; animation: slideup 0.55s cubic-bezier(.2, 1.2, .3, 1) both; }
+    .v2 .pop::before { content: ""; position: absolute; top: 8px; left: 50%; width: 46px; height: 6px; margin-left: -23px; border-radius: 3px; background: var(--muted); }
+    @keyframes slideup { from { transform: translateY(100%); } }
+    .v2 .tube { position: relative; border: 4px solid #fff; border-radius: 30px; background: var(--bg); overflow: hidden; }
+    .v2 .water { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--p) * 100%); background: var(--teal); border-top: 4px solid #fff; }
+    .v2 .water i { position: absolute; bottom: 0; width: 9px; height: 9px; border-radius: 50%; background: #fff; opacity: 0.8; animation: rise 2.2s linear infinite; }
+    .v2 .water i:nth-child(1) { left: 20%; } .v2 .water i:nth-child(2) { left: 55%; animation-delay: -0.8s; width: 6px; height: 6px; } .v2 .water i:nth-child(3) { left: 75%; animation-delay: -1.5s; }
+    @keyframes rise { from { transform: translateY(0); opacity: 0.8; } to { transform: translateY(-260px); opacity: 0; } }
+    .v2 .tubefish { position: absolute; left: 50%; width: 76px; margin-left: -38px; bottom: calc(var(--p) * (100% - 76px)); transform: rotate(-90deg); transform-origin: 50% 50%; }
+    .v2 .tubefish svg { animation: tug 0.45s infinite alternate; }
+    .v2 .side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+    .v2 .qtext { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 50px; }
+    .v2 .ans { min-height: 76px; font-size: 38px; }
+
+    /* 3. Hanging Sign */
+    .v3 .rope3 { position: absolute; top: 0; width: 8px; height: 66px; background: repeating-linear-gradient(0deg, #c99a4b 0 5px, #8a5a22 5px 10px); border: 2px solid #1b2a35; z-index: 1; }
+    .v3 .pop { left: 12px; right: 12px; top: 58px; bottom: 24px; background: #ffb347; border: 4px solid #1b2a35; border-radius: 22px; padding: 12px; display: flex; flex-direction: column; gap: 10px; transform-origin: 50% -58px; animation: swing 1.3s ease-out both; color: #1b0b3a; box-shadow: 0 6px 0 var(--shadow); }
+    @keyframes swing { 0% { transform: rotate(-24deg) translateY(-30px); opacity: 0; } 20% { opacity: 1; } 35% { transform: rotate(14deg); } 55% { transform: rotate(-8deg); } 75% { transform: rotate(4deg); } 100% { transform: none; } }
+    .v3 .qtext { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 62px; }
+    .v3 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .v3 .ans { min-height: 76px; font-size: 38px; }
+    .v3 .tow { position: relative; height: 54px; flex: none; }
+    .v3 .tow .rope { position: absolute; left: 0; right: 0; top: 8px; height: 16px; border: 3px solid #1b2a35; border-radius: 8px; background: repeating-linear-gradient(45deg, #c99a4b 0 6px, #8a5a22 6px 12px); }
+    .v3 .tow .knot { position: absolute; top: 16px; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: var(--pink); border: 3px solid #1b2a35; left: calc((1 - var(--p)) * 100%); }
+    .v3 .tow .lab { position: absolute; bottom: 0; font-weight: 900; font-size: 13px; }
+    .v3 .tow .lab.l { left: 2px; } .v3 .tow .lab.r { right: 2px; }
+
+    /* 4. Takeover Drop */
+    .v4 .pop { inset: 0; background: var(--panel); padding: 26px 82px 22px 16px; display: flex; flex-direction: column; gap: 12px; animation: drop 0.8s both; }
+    @keyframes drop { 0% { transform: translateY(-105%) scaleY(1.15); } 55% { transform: translateY(0) scaleY(0.92); } 75% { transform: translateY(-3%) scaleY(1.04); } 100% { transform: none; } }
+    .v4 .qtext { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 52px; }
+    .v4 .ans { min-height: 82px; font-size: 42px; }
+    .v4 .vline { position: absolute; right: 38px; top: 0; bottom: 0; width: 5px; background: #fff; }
+    .v4 .vfish { position: absolute; right: 8px; width: 66px; top: calc(100% - 100px - var(--p) * (100% - 190px)); transform: rotate(-90deg); }
+    .v4 .vfish svg { animation: tug 0.45s infinite alternate; }
+    .v4 .vtop { position: absolute; right: 24px; top: 0; width: 34px; height: 22px; background: #ffb347; border: 3px solid #1b2a35; border-top: 0; border-radius: 0 0 8px 8px; }
+
+    /* 5. Splash Curtain */
+    .v5 .pop { inset: 0; overflow: hidden; animation: splash 0.8s cubic-bezier(.2, 1, .3, 1.05) both; }
+    @keyframes splash { from { transform: translateY(100%); } }
+    .v5 .sea { position: absolute; left: 0; right: 0; bottom: 0; height: calc(14% + var(--p) * 86%); background: #2b9bff; border-top: 4px solid #fff; }
+    .v5 .sea::before { content: ""; position: absolute; left: 0; right: 0; top: -18px; height: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='14' viewBox='0 0 60 14'%3E%3Cpath d='M0 14 Q15 0 30 14 T60 14 V14 H0Z' fill='%232b9bff' stroke='%23ffffff' stroke-width='3'/%3E%3C/svg%3E") repeat-x; animation: wavemove 2s linear infinite; }
+    @keyframes wavemove { to { background-position-x: -60px; } }
+    .v5 .sea::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 40%; background: #2b6fe8; }
+    .v5 .surf { position: absolute; right: 18px; width: 64px; bottom: calc(14% + var(--p) * 86%); margin-bottom: -6px; animation: bob 1.4s infinite ease-in-out; z-index: 2; }
+    .v5 .qcard { position: absolute; top: 22px; left: 12px; right: 12px; background: #fff; color: #1b0b3a; border: 4px solid #1b0b3a; border-radius: 24px; padding: 10px; box-shadow: 0 6px 0 var(--shadow); z-index: 3; }
+    .v5 .qtext { font-size: 56px; }
+    .v5 .bubbles { position: absolute; left: 6px; right: 6px; top: 180px; display: flex; justify-content: center; gap: 8px; z-index: 3; }
+    .v5 .bubbles .ans { width: 82px; height: 82px; min-height: 0; border-radius: 50%; font-size: 38px; border-width: 4px; animation: bob 2s infinite ease-in-out; }
+    .v5 .bubbles .ans:nth-child(2) { animation-delay: -0.7s; } .v5 .bubbles .ans:nth-child(3) { animation-delay: -1.3s; }
+
+    /* 6. Starburst */
+    .v6 .pop { inset: 0; overflow: hidden; }
+    .v6 .rays { position: absolute; left: -60%; top: -30%; width: 220%; height: 160%; background: repeating-conic-gradient(#ff3d81 0 10deg, #ff7aa8 10deg 20deg); animation: spin 24s linear infinite; opacity: 0.85; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .v6 .burst, .v6 .burst i { position: absolute; left: 6px; right: 6px; top: 66px; height: 218px; clip-path: polygon(var(--star)); animation: burst 0.8s cubic-bezier(.2, 1.5, .4, 1) both; }
+    .v6 .burst { background: #fff; }
+    .v6 .burst i { left: 0; right: 0; top: 0; inset: 7px; height: auto; background: var(--panel); display: flex; align-items: center; justify-content: center; animation: none; font-style: normal; }
+    @keyframes burst { from { transform: scale(0) rotate(-200deg); } }
+    .v6 .burst .qtext { font-size: 48px; position: relative; z-index: 1; }
+    .v6 .ansbox { position: absolute; left: 14px; right: 14px; bottom: 22px; }
+    .v6 .ansbox .ans { animation: dropin 0.6s cubic-bezier(.3, 1.4, .5, 1) backwards; min-height: 74px; font-size: 38px; }
+    .v6 .ansbox .ans:nth-child(1) { animation-delay: 0.45s; } .v6 .ansbox .ans:nth-child(2) { animation-delay: 0.6s; } .v6 .ansbox .ans:nth-child(3) { animation-delay: 0.75s; }
+    @keyframes dropin { from { transform: translateY(-420px); } }
+    .v6 .pips { position: absolute; left: 10px; right: 10px; top: 14px; display: flex; gap: 6px; justify-content: center; }
+    .v6 .pip { width: 50px; background: var(--bg); border: 3px solid #fff; border-radius: 14px; padding: 4px 3px; }
+    .v6 .pip svg { filter: grayscale(1) brightness(0.7); opacity: 0.6; transition: filter 0.2s; }
+
+    /* 7. Reel Dial */
+    .v7 .pop { left: 12px; right: 12px; top: 56px; bottom: 22px; background: var(--panel); border: 4px solid #fff; border-radius: 26px; padding: 12px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; animation: flip 0.8s cubic-bezier(.2, 1.1, .3, 1) both; transform-origin: 50% 50%; box-shadow: 0 6px 0 var(--shadow); }
+    @keyframes flip { from { transform: rotateY(95deg) scale(0.8); opacity: 0; } 40% { opacity: 1; } }
+    .v7 .reelwrap { position: relative; width: 112px; height: 112px; margin: 0 auto; flex: none; }
+    .v7 .reelwrap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .v7 .ring { fill: none; stroke-width: 11; }
+    .v7 .ring.track { stroke: var(--bg); }
+    .v7 .ring.fill { stroke: var(--teal); stroke-linecap: round; stroke-dasharray: 339.3; stroke-dashoffset: calc(339.3px * (1 - var(--p))); transform: rotate(-90deg); transform-origin: 60px 60px; }
+    .v7 .reelbody { transform-origin: 60px 60px; transform: rotate(calc(var(--p) * -1080deg)); }
+    .v7 .qtext { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 50px; }
+    .v7 .ans { min-height: 58px; font-size: 34px; }
+
+    /* 8. Porthole Iris */
+    .v8 .pop { inset: 0; background: var(--panel); padding: 18px 14px 22px; display: flex; flex-direction: column; gap: 10px; animation: iris 0.9s cubic-bezier(.3, .8, .3, 1) both; }
+    @keyframes iris { from { clip-path: circle(0% at 55% 60%); } to { clip-path: circle(150% at 55% 60%); } }
+    .v8 .sil { position: relative; width: 210px; margin: 6px auto 0; flex: none; }
+    .v8 .sil .g svg { filter: grayscale(1) brightness(0.35); }
+    .v8 .sil .c { position: absolute; inset: 0; clip-path: inset(0 calc((1 - var(--p)) * 100%) 0 0); }
+    .v8 .qtext { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 56px; }
+    .v8 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .v8 .ans { min-height: 78px; font-size: 40px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .phone *, .phone *::before { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <h1>Fishing pop-up: eight proposals</h1>
+    <p class="lead">When a fish bites, the question needs to take over the screen. Each phone below is a working demo: <b>click the right answer</b> to reel the fish in, click a wrong one to feel the penalty, or wait and the fish slowly pulls back. Each design pairs a <b>way of appearing</b> with a <b>progress animation</b>. You can pick them separately, so choose your favorite look and your favorite progress style (they can come from different cards).</p>
+    <ul class="rules">
+      <li>Phone portrait first (300 x 560 here). On a desktop the same layout sits in a centered, phone-shaped column, or is rearranged side by side in a wider window.</li>
+      <li>The question takes about half the screen or more; answers are 62 to 82 px tall, in the thumb zone at the bottom; the fish stays visible behind or beside the pop-up.</li>
+      <li>Same Arcade Pop style as the rest of the game: heavy outlines, hard shadows, upright and plain math text.</li>
+      <li>Every animation stops if the device asks for reduced motion.</li>
+    </ul>
+  </header>
+
+  <main>
+    <div class="grid" id="grid"></div>
+  </main>
+
+  <footer class="vote">
+    <div class="box">
+      <h2>Your picks</h2>
+      <p class="note" id="summary">Choose a layout and a progress style on the cards above.</p>
+      <label for="notes">Anything else? Combinations you would like, things that felt wrong (optional)</label>
+      <textarea id="notes" placeholder="For example: the Hanging Sign look with the Reel Dial progress."></textarea>
+      <div class="row">
+        <button class="act" id="copy" type="button">Copy my picks</button>
+        <button class="act quiet" id="clear" type="button">Clear</button>
+        <span id="copied" role="status"></span>
+      </div>
+      <p class="note">Nothing is sent anywhere. Copy your picks and send them to whoever shared this page. Your choices are remembered in this browser only.</p>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { fishStyledSvg } from '../src/art.js';
+    import { fishAnchor } from '../src/fish-render.js';
+    import { sceneBackgroundSvg, anglerSvg } from '../src/scene-art.js';
+
+    const [roster, scene] = await Promise.all([
+      fetch('../src/fish.json').then((r) => r.json()),
+      fetch('../src/scene.json').then((r) => r.json()),
+    ]);
+    const fish = roster.find((f) => f.sizeClass === 'large') ?? roster[0];
+    const fishRight = fishStyledSvg(fish, 'arcade', { pxPerUnit: 0.5 }).replace(/ width="[^"]*" height="[^"]*"/, ' class="fi"');
+    const fishLeft = fishStyledSvg(fish, 'arcade', { pxPerUnit: 0.5, flip: true }).replace(/ width="[^"]*" height="[^"]*"/, ' class="fi"');
+    const fi = (svg) => svg.replace('<svg ', '<svg class="fi" ').replace(' class="fi" class="fi"', ' class="fi"');
+
+    // A phone-shaped crop of the pond with the fish on the line, behind every pop-up.
+    function backdrop() {
+      const fx = 330, fy = 330;
+      const a = fishAnchor(fish, { flip: true, pxPerUnit: scene.pxPerUnit * 0.6, pad: 4 });
+      const hooked = fishStyledSvg(fish, 'arcade', { flip: true, pxPerUnit: scene.pxPerUnit * 0.6 });
+      const tip = scene.hook.rodTip;
+      return `<svg class="bg" viewBox="120 0 360 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${sceneBackgroundSvg(scene)}${anglerSvg(scene)}` +
+        `<path d="M ${tip.x} ${tip.y} L ${fx - 20} ${fy}" stroke="#fff" stroke-width="2" fill="none"/>` +
+        `<g transform="translate(${(fx - a.x).toFixed(1)} ${(fy - a.y).toFixed(1)})">${hooked}</g></svg><div class="dim"></div>`;
+    }
+
+    const QS = [
+      { q: '7 + 8', a: [14, 15, 16, 17], c: 1 },
+      { q: '12 − 5', a: [6, 7, 8, 9], c: 1 },
+      { q: '9 + 6', a: [15, 16, 14, 13], c: 0 },
+      { q: '3 × 4', a: [12, 7, 14, 10], c: 0 },
+      { q: '15 − 8', a: [6, 8, 7, 9], c: 2 },
+      { q: '6 + 9', a: [14, 15, 13, 16], c: 1 },
+    ];
+    const btn = (n) => Array.from({ length: n }, (_, i) => `<button type="button" class="ans" data-i="${i}"></button>`).join('');
+    const q = () => '<div class="qtext" aria-live="polite"></div>';
+
+    // 24-point starburst polygon for the Starburst design.
+    const STAR = Array.from({ length: 28 }, (_, i) => {
+      const ang = (i / 28) * Math.PI * 2 - Math.PI / 2;
+      const r = i % 2 ? 41 : 50;
+      return `${(50 + Math.cos(ang) * r).toFixed(1)}% ${(50 + Math.sin(ang) * r).toFixed(1)}%`;
+    }).join(',');
+
+    const reel = `<svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring track" cx="60" cy="60" r="54"/><circle class="ring fill" cx="60" cy="60" r="54"/>` +
+      `<g class="reelbody"><circle cx="60" cy="60" r="38" fill="#ffe14d" stroke="#1b2a35" stroke-width="4"/>` +
+      [0, 60, 120].map((d) => `<line x1="60" y1="26" x2="60" y2="94" stroke="#1b2a35" stroke-width="5" stroke-linecap="round" transform="rotate(${d} 60 60)"/>`).join('') +
+      `<circle cx="60" cy="60" r="12" fill="#ff3d81" stroke="#1b2a35" stroke-width="4"/><circle cx="60" cy="24" r="7" fill="#fff" stroke="#1b2a35" stroke-width="3.5"/></g></svg>`;
+    const bobber = `<svg class="fi" viewBox="0 0 30 40" aria-hidden="true"><circle cx="15" cy="20" r="12" fill="#ff3d81" stroke="#1b2a35" stroke-width="3"/><path d="M3.5 20 a11.5 11.5 0 0 1 23 0Z" fill="#fff" stroke="#1b2a35" stroke-width="3"/><path d="M15 8 V2" stroke="#1b2a35" stroke-width="3" stroke-linecap="round"/></svg>`;
+
+    const V = [
+      { id: 1, name: 'Spring Card', enter: 'A rounded card springs out of the hook spot with a little overshoot.', prog: 'The fish is pulled along the line, wiggling, toward the angler\'s bobber.', mobile: 'Card fills about 85% of the screen; answers in a thumb-reach column.',
+        html: () => `<div class="pop"><div class="track"><div class="line"></div><div class="endm">${bobber}</div><div class="fishbob">${fishLeft}</div></div>${q()}<div class="stack">${btn(3)}</div></div>` },
+      { id: 2, name: 'Bottom Sheet', enter: 'A sheet slides up from the bottom edge, like a phone menu, and settles with a bounce.', prog: 'A glass tube fills with bubbly water while the fish rides up the surface.', mobile: 'Sheet covers 82% of the screen; the big answer buttons sit right under the thumb.',
+        html: () => `<div class="pop"><div class="tube"><div class="water"><i></i><i></i><i></i></div><div class="tubefish">${fishRight}</div></div><div class="side">${q()}<div class="stack">${btn(3)}</div></div></div>` },
+      { id: 3, name: 'Hanging Sign', enter: 'A wooden sign swings down on two ropes and sways to a stop.', prog: 'Tug-of-war: a knot on a rope slides from the fish toward YOU.', mobile: 'Sign covers 90% of the screen; answers in a 2 x 2 grid for four choices.',
+        html: () => `<div class="rope3" style="left:22%"></div><div class="rope3" style="right:22%"></div><div class="pop">${q()}<div class="grid2">${btn(4)}</div><div class="tow"><div class="rope"></div><div class="knot"></div><span class="lab l">YOU</span><span class="lab r">FISH</span></div></div>` },
+      { id: 4, name: 'Takeover Drop', enter: 'The whole screen drops in from above with a squash and stretch.', prog: 'The fish is hauled up a line on the right edge, all the way to the top.', mobile: 'Full screen: the biggest possible question (74 px) and 82 px answer buttons.',
+        html: () => `<div class="pop"><div class="vline"></div><div class="vtop"></div><div class="vfish">${fishRight}</div>${q()}<div class="stack">${btn(3)}</div></div>` },
+      { id: 5, name: 'Splash Curtain', enter: 'A wall of water rises and fills the screen, waves rolling along the top.', prog: 'The water level itself is the meter: it rises as you answer, carrying the fish up.', mobile: 'Question card at the top; round bubble answers float in the middle and bob.',
+        html: () => `<div class="pop"><div class="sea"></div><div class="surf">${fishLeft}</div><div class="qcard">${q()}</div><div class="bubbles">${btn(3)}</div></div>` },
+      { id: 6, name: 'Starburst', enter: 'A starburst spins and zooms in over spinning rays; the answers drop in one by one.', prog: 'Five little fish light up, one per right answer, each with a pop.', mobile: 'Starburst holds the question at the top; answers in the thumb zone.',
+        html: () => `<div class="pop" style="--star:${STAR}"><div class="rays"></div><div class="pips">${Array.from({ length: 5 }, () => `<div class="pip">${fishRight}</div>`).join('')}</div><div class="burst"><i>${q()}</i></div><div class="ansbox stack">${btn(3)}</div></div>` },
+      { id: 7, name: 'Reel Dial', enter: 'A card flips around in 3D, like turning over a trading card.', prog: 'A fishing reel spins as you answer, with a ring winding up around it. A pull-back spins it backward.', mobile: 'Reel on top, question in the middle, answers at the bottom; 85% of the screen.',
+        html: () => `<div class="pop"><div class="reelwrap">${reel}</div>${q()}<div class="stack">${btn(3)}</div></div>` },
+      { id: 8, name: 'Porthole Iris', enter: 'A circle opens from the fish and grows until the pop-up covers the screen.', prog: 'A gray fish silhouette fills with color from tail to head.', mobile: 'Full screen with a 2 x 2 answer grid; the silhouette is the only decoration.',
+        html: () => `<div class="pop"><div class="sil"><div class="g">${fishRight}</div><div class="c">${fishRight}</div></div>${q()}<div class="grid2">${btn(4)}</div></div>` },
+    ];
+
+    // Pips light up by step (CSS cannot count, so generate one rule per step).
+    const style = document.createElement('style');
+    style.textContent = [1, 2, 3, 4, 5].map((n) => `.v6[data-step="${n}"] .pip:nth-child(-n+${n}) svg { filter: none; opacity: 1; animation: bump 0.4s cubic-bezier(.2,1.6,.4,1); }`).join('\n') + `\n.v6 .pop { }`;
+    document.head.append(style);
+
+    const grid = document.getElementById('grid');
+    const demos = [];
+    for (const v of V) {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `<h3>${v.id}. ${v.name}</h3>` +
+        `<dl><dt>Appears</dt><dd>${v.enter}</dd><dt>Progress</dt><dd>${v.prog}</dd><dt>Phone</dt><dd>${v.mobile}</dd></dl>` +
+        `<div class="phone v${v.id}"></div>` +
+        `<div class="row"><button type="button" class="act replay">Replay</button>` +
+        `<label class="pick"><input type="radio" name="layout" value="${v.id}"> Favorite look</label>` +
+        `<label class="pick"><input type="radio" name="progress" value="${v.id}"> Favorite progress</label></div>`;
+      grid.append(card);
+      const d = { v, phone: card.querySelector('.phone'), p: 0, dp: 0, qi: 0, idle: 0, done: false, locked: false };
+      demos.push(d);
+      card.querySelector('.replay').addEventListener('click', () => build(d));
+      d.phone.addEventListener('click', (e) => onAnswer(d, e));
+      build(d);
+    }
+
+    function build(d) {
+      d.p = d.dp = 0; d.qi = 0; d.idle = 0; d.done = false; d.locked = false;
+      d.phone.dataset.step = '0';
+      d.phone.innerHTML = backdrop() + d.v.html() + `<div class="caught" hidden><b>Caught!</b><button type="button" class="act again">Again</button></div>`;
+      d.phone.querySelector('.again').addEventListener('click', () => build(d));
+      setQuestion(d);
+    }
+    function setQuestion(d) {
+      const item = QS[d.qi % QS.length];
+      const t = d.phone.querySelector('.qtext');
+      t.innerHTML = `<span>${item.q}</span><span>= ?</span>`;
+      t.classList.remove('bump'); void t.offsetWidth; t.classList.add('bump');
+      d.phone.querySelectorAll('.ans').forEach((b, i) => { b.textContent = item.a[i]; b.classList.remove('right', 'wrong'); });
+    }
+    function onAnswer(d, e) {
+      const b = e.target.closest('.ans');
+      if (!b || d.done || d.locked) return;
+      const item = QS[d.qi % QS.length];
+      d.idle = 0;
+      if (Number(b.dataset.i) === item.c) {
+        b.classList.add('right');
+        d.p = Math.min(1, d.p + 0.2);
+        d.locked = true;
+        if (d.p >= 0.999) setTimeout(() => { d.done = true; d.phone.querySelector('.caught').hidden = false; }, 700);
+        else setTimeout(() => { d.qi++; d.locked = false; setQuestion(d); }, 450);
+      } else {
+        b.classList.add('wrong');
+        d.p = Math.max(0, d.p - 0.05);
+        d.locked = true;
+        setTimeout(() => { d.locked = false; }, 600);
+      }
+    }
+
+    let last = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      for (const d of demos) {
+        d.idle += dt;
+        if (!d.done && d.idle > 3 && d.p > 0) d.p = Math.max(0, d.p - 0.035 * dt); // the fish pulls back
+        d.dp += (d.p - d.dp) * Math.min(1, dt * 7);
+        d.phone.style.setProperty('--p', d.dp.toFixed(4));
+        d.phone.dataset.step = String(Math.floor(d.p * 5 + 1e-6));
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+
+    // ---- Votes ----
+    const KEY = 'fishGame.popupVote';
+    const names = Object.fromEntries(V.map((v) => [v.id, `${v.id}. ${v.name}`]));
+    const notes = document.getElementById('notes');
+    const summary = document.getElementById('summary');
+    function read() { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } }
+    function showSummary(s) {
+      summary.textContent = `Look: ${names[s.layout] ?? 'not chosen'}. Progress style: ${names[s.progress] ?? 'not chosen'}.`;
+    }
+    function apply(s) {
+      for (const k of ['layout', 'progress']) for (const r of document.querySelectorAll(`input[name="${k}"]`)) r.checked = r.value === s[k];
+      notes.value = s.notes ?? '';
+      showSummary(s);
+    }
+    function save() {
+      const s = { notes: notes.value };
+      for (const k of ['layout', 'progress']) s[k] = document.querySelector(`input[name="${k}"]:checked`)?.value;
+      try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ }
+      showSummary(s);
+    }
+    document.addEventListener('change', (e) => { if (e.target.name === 'layout' || e.target.name === 'progress') save(); });
+    notes.addEventListener('input', save);
+    document.getElementById('clear').addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch { /* ignore */ } apply({}); });
+    document.getElementById('copy').addEventListener('click', async () => {
+      const s = read();
+      const text = `Fishing pop-up picks\nLook: ${names[s.layout] ?? 'not chosen'}\nProgress style: ${names[s.progress] ?? 'not chosen'}\n${s.notes ? `Notes: ${s.notes}\n` : ''}`;
+      const out = document.getElementById('copied');
+      try { await navigator.clipboard.writeText(text); out.textContent = 'Copied!'; } catch { out.textContent = 'Could not copy; select the text on the page instead.'; }
+      setTimeout(() => { out.textContent = ''; }, 3000);
+    });
+    apply(read());
+  </script>
+</body>
+</html>
