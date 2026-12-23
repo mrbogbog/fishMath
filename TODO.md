@@ -1,5 +1,7 @@
 # TODO
 
+> **Development path:** work through Stage 1 to Stage 9 below in order, committing and tagging each stage when asked (also recorded in [CLAUDE.md](CLAUDE.md)).
+
 Everything here was discussed or is in the original spec ([overview.md](overview.md)) and is **not built yet**. Work is grouped into **stages** that make sense to build and test together. Do them roughly in order; each stage ends with a checkpoint (something you can play or test) before the next begins. See [STYLE.md](STYLE.md) for the visual rules.
 
 ## Done so far
@@ -15,12 +17,13 @@ Everything here was discussed or is in the original spec ([overview.md](overview
 
 Small, low-risk, and unblocks sharing the game with testers.
 
-- [ ] **`.gitignore`** for `.DS_Store` and the `.claude/.cc-writes` cache folder.
-- [ ] **Host on GitHub Pages:** change `presets.json` to `presets.js` (the `import ... with { type: 'json' }` syntax needs a very recent browser), add `.nojekyll`, add a deploy workflow, and add a README section.
-- [ ] **Continuous integration** running `node --test` on every push, plus a linter and formatter.
-- [ ] **Decide on TypeScript and a bundler.** The code is plain JavaScript with JSDoc, so moving later is mechanical but gets harder as the codebase grows.
-- [ ] **Remove or document development leftovers:** the `hitboxes` debug option and `window.__game`.
-- [ ] **Pause when the tab is hidden.** Frames are capped at 50 ms, but a fight can still run in a background tab.
+- [x] **`.gitignore`** for `.DS_Store` and the `.claude/.cc-writes` cache folder.
+- [x] **Host on GitHub Pages:** `presets.json` is now `presets.js`, `.nojekyll` added, deploy workflow (`.github/workflows/pages.yml`) and a README section written. **Still to do by hand:** push to GitHub and set Settings > Pages > Source to "GitHub Actions".
+- [x] **Continuous integration:** `.github/workflows/ci.yml` runs `npm test` on pushes and pull requests (the deploy workflow also runs the tests first).
+- [ ] **Linter and formatter** (not added: they would bring in the project's first dependencies, so this needs a decision).
+- [ ] **Decide on TypeScript and a bundler.** The code is plain JavaScript with JSDoc, so moving later is mechanical but gets harder as the codebase grows. Suggested: stay on JavaScript until Stage 6, then revisit.
+- [x] **Development leftovers:** `window.__game` is now exposed only with `?debug`; the hitboxes option was already `?debug` only, and both are documented in the README.
+- [x] **Pause when the tab is hidden.** Browsers stop animation frames in hidden tabs, so a fight waits; speech is now cancelled when hiding, and the first frame back does not count the time away.
 
 **Checkpoint:** testers open a public link; CI is green.
 

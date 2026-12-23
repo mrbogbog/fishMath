@@ -40,9 +40,19 @@ Prints sample questions with their answer choices. Options: `--level`, `--ops ad
 |---|---|
 | `/` | The game |
 | `/?seed=123` | The same pond every time (the seed controls fish and questions) |
-| `/?debug` | Adds a "Hitboxes" checkbox that draws bite and magnet areas |
+| `/?debug` | Adds a "Hitboxes" checkbox that draws bite and magnet areas, and exposes `window.__game` in the console (development only) |
 | `/debug/fish.html` | Every fish at in-game scale, with animation, flip and grayscale toggles |
 | `/design/proposals.html` | Four visual-style proposals each for the interface, the angler and the fish, with a vote form for testers |
+
+### Hosting on GitHub Pages
+
+The game is plain static files with no build step, so it can be published as is.
+
+1. Push the repository to GitHub (default branch `main`).
+2. In the repository, open **Settings > Pages** and set **Source** to **GitHub Actions**.
+3. Every push to `main` now runs the tests (`.github/workflows/pages.yml`) and, if they pass, publishes the site at `https://<user>.github.io/<repo>/`. Pull requests and other pushes run the tests only (`.github/workflows/ci.yml`).
+
+Notes: all paths are relative, so the project sub-path works. `.nojekyll` stops GitHub from processing the files. The pages in `debug/` and `design/` are published too.
 
 ## How to play
 
@@ -72,7 +82,7 @@ Settings (saved on the device): math level, operations, number of answer buttons
 
 **Dependencies are injected.** Storage, the audio context and speech synthesis are passed in, so tests use fakes and the game degrades quietly when something is blocked or missing (no sound, no speech, no `localStorage`).
 
-**Everything tunable lives in JSON.** Fight pacing is `src/tuning.json` (global defaults times a size-class multiplier, with optional per-fish overrides), scene and hook feel is `src/scene.json`, math ranges are `src/presets.json`, and the roster is `src/fish.json`. Rebalancing is a data change.
+**Everything tunable lives in JSON.** Fight pacing is `src/tuning.json` (global defaults times a size-class multiplier, with optional per-fish overrides), scene and hook feel is `src/scene.json`, math ranges are `src/presets.js`, and the roster is `src/fish.json`. Rebalancing is a data change.
 
 **Procedural art, no assets.** Fish are SVG strings generated from a small `look` config (body ratio, tail, dorsal fin, pattern, colors). The scene and sounds are generated in code too, so there is nothing to download or license, and a fish's `sprite` field is reserved for swapping in images later.
 
@@ -86,7 +96,7 @@ Settings (saved on the device): math level, operations, number of answer buttons
 |---|---|
 | `index.html` | The game page and its styles |
 | `src/fight.js`, `fight-session.js` | The tug-of-war model, and a session joining it to questions, lockouts and feedback |
-| `src/questions.js`, `presets.json` | Question and distractor generator, level definitions |
+| `src/questions.js`, `presets.js` | Question and distractor generator, level definitions |
 | `src/hook.js`, `swim.js`, `world.js` | Hook state machine, fish swimming, bite, catch and release |
 | `src/fish-render.js`, `fish-schema.js`, `fish.json` | Procedural fish drawing, config validation, the roster |
 | `src/art.js` | Arcade Pop painter: styled fish and the customizable angler (also used by the design page) |

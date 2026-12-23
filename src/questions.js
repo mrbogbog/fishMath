@@ -3,7 +3,7 @@
 // Pure with respect to its inputs: all randomness comes from the injected rng,
 // so a seeded rng gives a reproducible sequence. No DOM, no globals.
 
-import presets from './presets.json' with { type: 'json' };
+import presets from './presets.js';
 
 export const OPERATIONS = ['add', 'sub', 'mul', 'div'];
 const SYMBOLS = { add: '+', sub: '\u2212', mul: '\u00d7', div: '\u00f7' };

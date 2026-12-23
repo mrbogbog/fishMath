@@ -1,4 +1,7 @@
-{
+// Math level definitions: the ranges each level draws from. Plain JS (not JSON) so every browser can import it.
+// Rebalancing is a data change: edit the numbers here. See src/questions.js for how they are used.
+
+export default {
   "beginner": {
     "label": "Beginner (age 5)",
     "choices": 3,
@@ -133,4 +136,4 @@
     },
     "description": "Times tables up to 12, and division"
   }
-}
+};

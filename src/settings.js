@@ -1,7 +1,7 @@
 // Player/parent settings. See overview.md section 7 (settings screen) and section 11 (breaks).
 // Pure: validation and helpers only; saving lives in storage.js.
 
-import presets from './presets.json' with { type: 'json' };
+import presets from './presets.js';
 import { OPERATIONS } from './questions.js';
 
 export const LEVELS = Object.keys(presets);

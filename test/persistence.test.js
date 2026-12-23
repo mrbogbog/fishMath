@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import roster from '../src/fish.json' with { type: 'json' };
-import presets from '../src/presets.json' with { type: 'json' };
+import presets from '../src/presets.js';
 import { DEFAULT_SETTINGS, sanitizeSettings, generatorSettings, shouldSuggestBreak, LEVELS, BREAK_OPTIONS } from '../src/settings.js';
 import { emptyCollection, sanitizeCollection, recordCatch, isNewSpecies, markAllSeen, totalCaught, collectionEntries } from '../src/collection.js';
 import { createStore, STORAGE_KEY, STORAGE_VERSION } from '../src/storage.js';

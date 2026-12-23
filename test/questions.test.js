@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import presets from '../src/presets.json' with { type: 'json' };
+import presets from '../src/presets.js';
 import { createGenerator, distractorCandidates, normalizeSettings, OPERATIONS } from '../src/questions.js';
 import { createRng } from '../src/rng.js';
 

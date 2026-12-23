@@ -234,7 +234,7 @@ Nothing may change hook radius, drain rate, or any mechanic.
 ## 13. Build Milestones
 
 1. **Fight simulator. DONE.** `src/fight.js` (pure model), `src/tuning.json`, `src/rng.js`, 15 unit tests in `test/`, and `scripts/simulate.js`. Run with `npm test` and `npm run simulate`. Plain JavaScript (ES modules, JSDoc types, zero dependencies, Node's built-in test runner), because it needed no install. Moving to TypeScript and Vite is a straightforward change when the UI work starts (see section 2).
-2. **Question generator. DONE.** `src/questions.js` and `src/presets.json`, with 15 tests in `test/questions.test.js` and a sample printer (`npm run questions`, see `--level`, `--ops`, `--choices`, `--count`, `--seed`). Notes:
+2. **Question generator. DONE.** `src/questions.js` and `src/presets.js`, with 15 tests in `test/questions.test.js` and a sample printer (`npm run questions`, see `--level`, `--ops`, `--choices`, `--count`, `--seed`). Notes:
    - `createGenerator({ level, operations, choices }, rng).next()` returns `{ text, spokenText, answer, choices, correctIndex, ... }`. Choices are sorted ascending so button positions are predictable.
    - Levels: beginner, easy, medium, hard (section 7). Operation and level are independent, so every level defines a range for all four operations.
    - Beginner and easy multiplication/division use factors of 2 or more (no trivial `x 1`). Hard still allows 1.

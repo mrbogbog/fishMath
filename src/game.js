@@ -16,12 +16,12 @@ import { createStore } from './storage.js';
 import { createAudio } from './audio.js';
 import { createSpeaker, questionSpeech } from './speech.js';
 import { createRng } from './rng.js';
+import presets from './presets.js';
 
-const [roster, scene, tuning, presets] = await Promise.all([
+const [roster, scene, tuning] = await Promise.all([
   fetch('./src/fish.json').then((r) => r.json()),
   fetch('./src/scene.json').then((r) => r.json()),
   fetch('./src/tuning.json').then((r) => r.json()),
-  fetch('./src/presets.json').then((r) => r.json()),
 ]);
 
 const $ = (id) => document.getElementById(id);
@@ -565,6 +565,12 @@ function drawOverlay() {
 
 // --- Loop ---
 let last = performance.now();
+// Browsers stop animation frames in a hidden tab, so a fight simply waits. Make sure nothing else carries on
+// (speech), and that the first frame after coming back does not count the time away.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) speaker.cancel();
+  else last = performance.now();
+});
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
@@ -630,8 +636,8 @@ function frame(now) {
 showScreen('menu');
 requestAnimationFrame(frame);
 
-// Handy for debugging in the browser console.
-window.__game = {
+// Handy for debugging in the browser console. Only exposed with ?debug in the address.
+if (params.has('debug')) window.__game = {
   get world() { return world; },
   set world(w) { world = w; },
   get session() { return session; },
