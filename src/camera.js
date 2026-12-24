@@ -6,8 +6,11 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 /** Narrowest and widest windows (width / height) the view stretches to; beyond that the picture is letterboxed. */
 export const MIN_ASPECT = 0.4; // a tall phone
 export const MAX_ASPECT = 3;
-/** In a tall window the view never shows more than this much height, so phones get a bigger, closer picture. */
-export const MAX_VIEW_HEIGHT = 720;
+/**
+ * In a tall window the view never shows more than this much height, so phones get a bigger, closer picture.
+ * Height beyond the scene's own is extra water below the pond (the floor moves down, see `waterDepthExtra`), not sky.
+ */
+export const MAX_VIEW_HEIGHT = 800;
 /** How far below the seabed the fight camera may look (so a hooked fish can sit in the strip above the pop-up on a phone). */
 export const FIGHT_BOTTOM_PAD = 450;
 
@@ -19,8 +22,21 @@ export function viewSize(scene, aspect = scene.width / scene.height) {
 }
 
 /**
+ * How much deeper than the base scene the water should be for a window shape: 0 in a landscape window,
+ * more the taller the window is. Rounded to 10 so the scene art is not rebuilt on every pixel of a resize.
+ */
+export function waterDepthExtra(scene, aspect = scene.width / scene.height) {
+  return Math.max(0, Math.round((viewSize(scene, aspect).h - scene.height) / 10) * 10);
+}
+
+/** The lowest scene coordinate there is (the base scene height, plus any extra water depth). */
+export function worldBottom(scene) {
+  return scene.height + (scene.floorY - (scene.baseFloorY ?? scene.floorY));
+}
+
+/**
  * Everything visible when nothing is zoomed. A wide window shows more sky and water at the sides, a tall one
- * more sky above; a tall and narrow one (a phone) shows only a slice of the width, centered on `focusX`
+ * more water below; a tall and narrow one (a phone) shows only a slice of the width, centered on `focusX`
  * (so the camera can follow the hook sideways). The play area's full height is always visible.
  * @param {object} scene
  * @param {number} [aspect]  window width / height. Defaults to the scene's own shape.
@@ -29,7 +45,7 @@ export function viewSize(scene, aspect = scene.width / scene.height) {
 export function fullView(scene, aspect = scene.width / scene.height, focusX = scene.width / 2) {
   const { w, h } = viewSize(scene, aspect);
   const x = w >= scene.width ? (scene.width - w) / 2 : clamp(focusX - w / 2, 0, scene.width - w);
-  return { x, y: scene.height - h, w, h };
+  return { x, y: 0, w, h };
 }
 
 /**
@@ -71,7 +87,8 @@ export function cameraTarget(scene, focus, zoom, lift = 0, aspect, bottomPad = 0
   const minX = wide ? base.x : 0;
   const maxX = wide ? base.x + base.w : scene.width;
   const cx = clamp(focus.x, minX + w / 2, maxX - w / 2);
-  const cy = clamp(focus.y - lift * h, base.y + h / 2, scene.height + bottomPad - h / 2);
+  const top = base.y + h / 2;
+  const cy = clamp(focus.y - lift * h, top, Math.max(top, worldBottom(scene) + bottomPad - h / 2));
   return { x: cx - w / 2, y: cy - h / 2, w, h };
 }
 

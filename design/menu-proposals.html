@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fishing Math Game: menu proposals</title>
+  <style>
+    :root { --bg: #1b0b3a; --panel: #2d1463; --accent: #ffe14d; --pink: #ff3d81; --teal: #2ee6c5; --shadow: #0d0520; --muted: #d7c6ff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: #fff; font: 16px/1.5 'Trebuchet MS', 'Arial Rounded MT Bold', system-ui, sans-serif; }
+    header.top, main, footer.vote { max-width: 1320px; margin: 0 auto; padding: 0 20px; }
+    header.top { padding-top: 28px; }
+    h1 { font: italic 900 34px/1.1 'Arial Black', Impact, sans-serif; text-transform: uppercase; margin: 0 0 8px; }
+    p { margin: 0 0 10px; }
+    .lead, ul.rules { color: var(--muted); max-width: 900px; }
+    ul.rules { padding-left: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 22px; padding: 18px 0 30px; }
+    .card { background: var(--panel); border: 4px solid #fff; border-radius: 18px; padding: 14px; box-shadow: 0 6px 0 var(--shadow); }
+    .card h3 { font: italic 900 19px/1.15 'Arial Black', Impact, sans-serif; text-transform: uppercase; margin: 0 0 6px; color: var(--accent); }
+    .card dl { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
+    .card dt { float: left; clear: left; width: 82px; color: #fff; font-weight: 700; }
+    .card dd { margin: 0 0 3px 82px; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+    label.pick { display: inline-flex; gap: 6px; align-items: center; background: var(--bg); border: 3px solid #fff; border-radius: 12px; padding: 4px 10px; cursor: pointer; font-weight: 700; font-size: 14px; }
+    label.pick:has(input:checked) { background: var(--accent); color: var(--bg); }
+    button.act { font: inherit; font-weight: 800; padding: 6px 14px; border-radius: 12px; border: 3px solid #fff; background: var(--pink); color: var(--bg); cursor: pointer; box-shadow: 0 4px 0 var(--shadow); }
+    button.quiet { background: var(--panel); color: var(--muted); border-color: var(--muted); }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    footer.vote { padding-bottom: 50px; }
+    footer.vote .box { background: var(--panel); border: 4px solid #fff; border-radius: 18px; padding: 16px; box-shadow: 0 6px 0 var(--shadow); }
+    textarea { width: 100%; min-height: 70px; border-radius: 10px; border: 3px solid #fff; padding: 8px; font: inherit; }
+    #copied { color: var(--teal); font-weight: 700; }
+    .note { color: var(--muted); font-size: 14px; }
+
+    /* ---- Phone frame: the whole window is the game ---- */
+    .phone { position: relative; width: 300px; height: 560px; border: 4px solid #fff; border-radius: 30px; overflow: hidden; background: #2b9bff; box-shadow: 0 8px 0 var(--shadow); margin: 0 auto 14px; }
+    .phone .scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .phone .dim { position: absolute; inset: 0; background: rgba(27, 11, 58, 0.55); opacity: 0; pointer-events: none; transition: opacity 0.25s; z-index: 4; }
+    .phone.open .dim { opacity: 1; pointer-events: auto; }
+
+    /* Things that float over the game now that the header and status bar are gone */
+    .chip { position: absolute; left: 10px; top: 10px; z-index: 3; display: flex; gap: 6px; align-items: center; background: var(--panel); border: 3px solid #fff; border-radius: 14px; padding: 2px 10px; font-weight: 800; font-size: 14px; box-shadow: 0 3px 0 var(--shadow); }
+    .chip b { color: var(--accent); }
+    .hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 3; background: rgba(27, 11, 58, 0.85); border: 3px solid #fff; border-radius: 16px; padding: 3px 14px; font-weight: 800; font-size: 14px; white-space: nowrap; }
+
+    /* The menu button: always the top right corner, 44px or more */
+    .mbtn { position: absolute; right: 10px; top: 10px; z-index: 8; width: 48px; height: 48px; border-radius: 16px; border: 4px solid #fff; background: var(--pink); color: var(--bg); box-shadow: 0 4px 0 var(--shadow); cursor: pointer; display: grid; place-items: center; padding: 0; transition: transform 0.15s; }
+    .mbtn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--shadow); }
+    .mbtn svg { width: 26px; height: 26px; }
+    .mbtn .x { display: none; }
+    .phone.open .mbtn .bars { display: none; }
+    .phone.open .mbtn .x { display: block; }
+
+    .ico { width: 28px; height: 28px; flex: none; }
+    .mi { font: inherit; font-weight: 800; color: #fff; cursor: pointer; }
+    .mi[hidden] { display: none; }
+    .mi .lab { font-weight: 900; }
+    .phone .mi.play { background: var(--pink); color: var(--bg); }
+    .mi .state { margin-left: auto; font-size: 13px; padding: 1px 8px; border-radius: 10px; background: var(--bg); color: var(--teal); border: 2px solid var(--teal); }
+    .mi.off .state { color: var(--muted); border-color: var(--muted); }
+
+    /* A. Side drawer */
+    .A .drawer { position: absolute; top: 0; right: 0; bottom: 0; width: 72%; z-index: 6; background: var(--panel); border-left: 4px solid #fff; transform: translateX(105%); transition: transform 0.3s cubic-bezier(.2, 1, .3, 1); padding: 74px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+    .A.open .drawer { transform: none; }
+    .A .drawer h4 { margin: 0 0 4px; font: italic 900 20px/1 'Arial Black', Impact, sans-serif; text-transform: uppercase; color: var(--accent); }
+    .A .mi { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 12px; border-radius: 14px; border: 3px solid #fff; background: var(--bg); box-shadow: 0 4px 0 var(--shadow); font-size: 17px; text-align: left; }
+    .A .mi.play { margin-bottom: 6px; }
+
+    /* B. Dropdown card with an icon grid */
+    .B .drop { position: absolute; top: 66px; right: 10px; width: 232px; z-index: 6; background: var(--panel); border: 4px solid #fff; border-radius: 20px; padding: 12px; box-shadow: 0 6px 0 var(--shadow); transform-origin: 90% -10px; transform: scale(0.2); opacity: 0; pointer-events: none; transition: transform 0.25s cubic-bezier(.2, 1.5, .4, 1), opacity 0.15s; }
+    .B.open .drop { transform: none; opacity: 1; pointer-events: auto; }
+    .B .drop::before { content: ''; position: absolute; top: -14px; right: 18px; border: 8px solid transparent; border-bottom: 10px solid #fff; }
+    .B .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .B .mi { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 76px; border-radius: 16px; border: 3px solid #fff; background: var(--bg); box-shadow: 0 4px 0 var(--shadow); font-size: 14px; padding: 4px; }
+    .B .mi .state { margin: 0; }
+    .B .mi.play { grid-column: 1 / -1; flex-direction: row; gap: 10px; min-height: 52px; font-size: 18px; }
+
+    /* C. Full-screen overlay with big tiles */
+    .C .full { position: absolute; inset: 0; z-index: 6; background: rgba(27, 11, 58, 0.94); display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 70px 18px 18px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+    .C.open .full { opacity: 1; pointer-events: auto; }
+    .C .full h4 { margin: 0; text-align: center; font: italic 900 30px/1 'Arial Black', Impact, sans-serif; text-transform: uppercase; color: var(--accent); text-shadow: 0 3px 0 var(--shadow); }
+    .C .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .C .mi { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 108px; border-radius: 22px; border: 4px solid #fff; background: var(--panel); box-shadow: 0 6px 0 var(--shadow); font-size: 17px; transform: scale(0.85); transition: transform 0.3s cubic-bezier(.2, 1.6, .4, 1); }
+    .C.open .mi { transform: none; }
+    .C .mi .ico { width: 40px; height: 40px; }
+    .C .mi.play { grid-column: 1 / -1; min-height: 84px; flex-direction: row; gap: 12px; font-size: 26px; }
+    .C .mi .state { margin: 0; }
+
+    /* D. Fan: round buttons arc out from the corner */
+    .D .fan { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+    .D .mi { position: absolute; right: 12px; top: 12px; width: 62px; height: 62px; border-radius: 50%; border: 4px solid #fff; background: var(--panel); box-shadow: 0 4px 0 var(--shadow); display: grid; place-items: center; padding: 0; opacity: 0; transform: scale(0.3); transition: transform 0.35s cubic-bezier(.2, 1.6, .4, 1), opacity 0.2s; transition-delay: calc(var(--i) * 40ms); }
+    .D.open .mi { opacity: 1; pointer-events: auto; transform: translate(var(--tx), var(--ty)); }
+    .D .mi.play { width: 72px; height: 72px; right: 7px; top: 7px; }
+    .D .mi .lab { position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%); white-space: nowrap; background: var(--bg); border: 3px solid #fff; border-radius: 10px; padding: 0 8px; font-size: 12px; line-height: 1.4; color: #fff; }
+    .D .mi .state { display: none; }
+    .D .mi.off::after { content: ''; position: absolute; width: 4px; height: 44px; background: var(--pink); border: 2px solid var(--bg); border-radius: 3px; transform: rotate(45deg); }
+  </style>
+</head>
+<body>
+  <!-- Shared icons -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-bars" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" fill="none"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" fill="none"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor" stroke="#1b2a35" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+      <symbol id="i-fish" viewBox="0 0 24 24"><path d="M2 12c4-6 11-7 15-2l5-4v12l-5-4c-4 5-11 4-15-2z" fill="#2ee6c5" stroke="#1b2a35" stroke-width="1.6" stroke-linejoin="round"/><circle cx="7" cy="11" r="1.5" fill="#1b2a35"/></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24"><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 17h16"/></g><circle cx="9" cy="7" r="3.2" fill="#ffe14d" stroke="#1b2a35" stroke-width="1.6"/><circle cx="15" cy="17" r="3.2" fill="#ffe14d" stroke="#1b2a35" stroke-width="1.6"/></symbol>
+      <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="#ffe14d" stroke="#1b2a35" stroke-width="1.6" stroke-linejoin="round"/><path d="M15.5 8.5c2 2 2 5 0 7M18.5 6c3.5 3.5 3.5 8.5 0 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></symbol>
+      <symbol id="i-hint" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#ffe14d" stroke="#1b2a35" stroke-width="1.6"/><path d="M9.2 9.3c0-3.2 5.6-3.2 5.6 0 0 2.2-2.8 2.2-2.8 4.4M12 16.6v.6" stroke="#1b2a35" stroke-width="2.4" stroke-linecap="round" fill="none"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="top">
+    <h1>Menu proposals</h1>
+    <p class="lead">The header and the title are gone: the whole window is the pond. One round button in the top right corner opens the menu. Four ways to do it, each shown on a phone-sized screen. <b>Tap the pink button</b> to open each one.</p>
+    <ul class="rules">
+      <li>Every menu has the same items: <b>Play on</b> (close), <b>Collection</b>, <b>Settings</b>, <b>Sound</b> (on and off) and <b>Hints</b> (how to play).</li>
+      <li>With the header and status bar gone, two small things float over the pond instead: a <b>caught counter</b> (top left) and a <b>hint pill</b> (bottom) that only shows until the first fish is caught.</li>
+      <li>All buttons are at least 44 px and use the Arcade Pop style: thick white outlines, hard shadows, pink buttons with dark text.</li>
+      <li>During a fight the pop-up takes over the screen, so the menu button is hidden until the fish is caught or gets away. Nobody loses a fish by tapping the menu by accident.</li>
+    </ul>
+  </header>
+
+  <main>
+    <div class="grid" id="grid"></div>
+  </main>
+
+  <footer class="vote">
+    <div class="box">
+      <h1 style="font-size:24px">Your pick</h1>
+      <p id="summary" class="note"></p>
+      <p class="note">Your choice is saved in this browser. Add any notes below, then copy the summary and paste it into the chat.</p>
+      <textarea id="notes" placeholder="Notes: anything to change, mix, or add?"></textarea>
+      <div class="row">
+        <button class="act" id="copy" type="button">Copy my picks</button>
+        <button class="act quiet" id="clear" type="button">Clear</button>
+        <span id="copied" role="status"></span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // The pond behind each phone: hard bands and a few fish, drawn once and reused.
+    const POND = `<svg class="scene" viewBox="0 0 300 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="300" height="560" fill="#8fe3ff"/><rect y="40" width="300" height="40" fill="#c4f1ff"/>
+      <path d="M0 96 Q 70 70 150 92 T 300 84 V 110 H 0Z" fill="#7bd36a" stroke="#1b2a35" stroke-width="3.4"/>
+      <rect y="110" width="300" height="110" fill="#2fc9ff"/><rect y="220" width="300" height="120" fill="#2b9bff"/><rect y="340" width="300" height="130" fill="#2b6fe8"/><rect y="470" width="300" height="90" fill="#4b3fd0"/>
+      <path d="M0 110 Q 40 100 80 110 T 160 110 T 240 110 T 300 110" fill="none" stroke="#1b2a35" stroke-width="3.4"/>
+      <rect x="0" y="96" width="120" height="14" fill="#e0a550" stroke="#1b2a35" stroke-width="3.4"/>
+      <circle cx="82" cy="70" r="8" fill="#f4c28f" stroke="#1b2a35" stroke-width="3"/><rect x="76" y="78" width="12" height="18" rx="3" fill="#ff7a3d" stroke="#1b2a35" stroke-width="3"/>
+      <path d="M92 76 L128 52" stroke="#1b2a35" stroke-width="3.4" stroke-linecap="round"/><path d="M128 52 V150" stroke="#fff" stroke-width="1.6"/>
+      <g stroke="#1b2a35" stroke-width="3.4" stroke-linejoin="round">
+        <path d="M190 190c10-14 28-14 38 0-10 14-28 14-38 0zM228 190l12-9v18z" fill="#ffb347"/><circle cx="200" cy="187" r="3" fill="#1b2a35"/>
+        <path d="M40 300c14-18 40-18 54 0-14 18-40 18-54 0zM94 300l16-12v24z" fill="#2ee6c5"/><circle cx="54" cy="296" r="3.4" fill="#1b2a35"/>
+        <path d="M170 400c18-24 52-24 70 0-18 24-52 24-70 0zM240 400l20-15v30z" fill="#ff3d81"/><circle cx="188" cy="395" r="4" fill="#1b2a35"/>
+        <path d="M60 430c8-10 22-10 30 0-8 10-22 10-30 0zM90 430l9-7v14z" fill="#ffe14d"/><circle cx="68" cy="427" r="2.6" fill="#1b2a35"/>
+      </g>
+      <path d="M0 520 Q 80 500 150 515 T 300 510 V 560 H 0Z" fill="#e8c36a" stroke="#1b2a35" stroke-width="3.4"/>
+    </svg>`;
+    const ico = (id, cls = 'ico') => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+    const ITEMS = [
+      { id: 'play', label: 'Play on', icon: 'i-play', cls: 'play' },
+      { id: 'collection', label: 'Collection', icon: 'i-fish' },
+      { id: 'settings', label: 'Settings', icon: 'i-sliders' },
+      { id: 'sound', label: 'Sound', icon: 'i-sound', toggle: true },
+      { id: 'hints', label: 'Hints', icon: 'i-hint', toggle: true },
+    ];
+    const item = (it, extra = '') => `<button type="button" class="mi ${it.cls ?? ''}" data-id="${it.id}" ${extra}>${ico(it.icon)}<span class="lab">${it.label}</span>${it.toggle ? '<span class="state">On</span>' : ''}</button>`;
+    const FLOAT = `<div class="chip" aria-label="Fish caught"><svg class="ico" style="width:20px;height:20px" aria-hidden="true"><use href="#i-fish"/></svg>Caught <b>3</b></div><div class="hint">Tap the water to cast</div>`;
+    const BUTTON = `<button type="button" class="mbtn" aria-label="Menu" aria-expanded="false"><svg class="bars" aria-hidden="true"><use href="#i-bars"/></svg><svg class="x" aria-hidden="true"><use href="#i-x"/></svg></button>`;
+
+    // Fan: the five items sit on a quarter circle, from straight below the corner button, curving toward the left.
+    const fan = ITEMS.map((it, i) => {
+      const a = (Math.PI * 75 / 180) * (i / (ITEMS.length - 1)); // 0 = straight down, 90deg = straight left
+      const r = 190;
+      return item(it, `style="--i:${i};--tx:${(-Math.sin(a) * r).toFixed(0)}px;--ty:${(Math.cos(a) * r - 4).toFixed(0)}px"`);
+    }).join('');
+
+    const V = [
+      { id: 'A', name: 'Side drawer', cls: 'A', body: `<div class="drawer" role="menu"><h4>Menu</h4>${ITEMS.map((i) => item(i)).join('')}</div>`,
+        look: 'A panel slides in from the right edge and covers about 70% of the width, with a long list of wide buttons. A dimmed pond stays visible on the left.',
+        good: 'Familiar from most apps and easy for small thumbs: wide, labelled rows. Room to add more items later (profiles, stars).',
+        watch: 'Covers a lot of a phone; hides the hook while open.' },
+      { id: 'B', name: 'Dropdown card', cls: 'B', body: `<div class="drop" role="menu"><div class="tiles">${ITEMS.map((i) => item(i)).join('')}</div></div>`,
+        look: 'A small card pops out under the button, with an icon grid: a wide Play on button, then four square tiles.',
+        good: 'Smallest footprint: most of the pond stays visible. Icon-first, so it reads for pre-readers.',
+        watch: 'Tiles are small; adding many more items makes the card tall.' },
+      { id: 'C', name: 'Big tile screen', cls: 'C', body: `<div class="full" role="menu"><h4>Paused</h4><div class="tiles">${ITEMS.map((i) => item(i)).join('')}</div></div>`,
+        look: 'The whole window turns into a pause screen with big, chunky tiles that pop in. The button turns into a close X.',
+        good: 'Biggest targets and the clearest for young players. A natural spot for stars and profile pictures later.',
+        watch: 'Hides the pond completely, so it feels like leaving the game.' },
+      { id: 'D', name: 'Fan', cls: 'D', body: `<div class="fan" role="menu">${fan}</div>`,
+        look: 'Round buttons spring out in an arc from the corner button, each with a label. Each button carries a small label.',
+        good: 'Playful and quick: one tap, one more tap. The pond stays fully visible in the middle.',
+        watch: 'Five buttons is about the limit for the arc; labels can overlap on very small screens.' },
+    ];
+
+    const grid = document.getElementById('grid');
+    grid.innerHTML = V.map((v) => `
+      <section class="card">
+        <h3>${v.id}. ${v.name}</h3>
+        <div class="phone ${v.cls}" data-id="${v.id}">${POND}${FLOAT}<div class="dim"></div>${v.body}${BUTTON}</div>
+        <dl><dt>Look</dt><dd>${v.look}</dd><dt>Good for</dt><dd>${v.good}</dd><dt>Watch out</dt><dd>${v.watch}</dd></dl>
+        <div class="row"><label class="pick"><input type="radio" name="menu" value="${v.id}"> I pick ${v.id}</label></div>
+      </section>`).join('');
+
+    // Interaction: the corner button toggles; Play on and the dimmed background close; Sound and Hints toggle.
+    for (const phone of document.querySelectorAll('.phone')) {
+      const btn = phone.querySelector('.mbtn');
+      const setOpen = (open) => { phone.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open)); };
+      btn.addEventListener('click', () => setOpen(!phone.classList.contains('open')));
+      phone.querySelector('.dim').addEventListener('click', () => setOpen(false));
+      phone.addEventListener('click', (e) => {
+        const mi = e.target.closest('.mi');
+        if (!mi) return;
+        if (mi.dataset.id === 'play') setOpen(false);
+        if (mi.dataset.id === 'sound' || mi.dataset.id === 'hints') {
+          mi.classList.toggle('off');
+          const s = mi.querySelector('.state');
+          if (s) s.textContent = mi.classList.contains('off') ? 'Off' : 'On';
+        }
+      });
+    }
+
+    // ---- Votes ----
+    const KEY = 'fishGame.menuVote';
+    const names = Object.fromEntries(V.map((v) => [v.id, `${v.id}. ${v.name}`]));
+    const notes = document.getElementById('notes');
+    const summary = document.getElementById('summary');
+    const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
+    const showSummary = (s) => { summary.textContent = `Menu: ${names[s.menu] ?? 'not chosen'}.`; };
+    function apply(s) {
+      for (const r of document.querySelectorAll('input[name="menu"]')) r.checked = r.value === s.menu;
+      notes.value = s.notes ?? '';
+      showSummary(s);
+    }
+    function save() {
+      const s = { notes: notes.value, menu: document.querySelector('input[name="menu"]:checked')?.value };
+      try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ }
+      showSummary(s);
+    }
+    document.addEventListener('change', (e) => { if (e.target.name === 'menu') save(); });
+    notes.addEventListener('input', save);
+    document.getElementById('clear').addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch { /* ignore */ } apply({}); });
+    document.getElementById('copy').addEventListener('click', async () => {
+      const s = read();
+      const text = `Menu pick\nMenu: ${names[s.menu] ?? 'not chosen'}\n${s.notes ? `Notes: ${s.notes}\n` : ''}`;
+      const out = document.getElementById('copied');
+      try { await navigator.clipboard.writeText(text); out.textContent = 'Copied!'; } catch { out.textContent = 'Could not copy; select the text on the page instead.'; }
+      setTimeout(() => { out.textContent = ''; }, 3000);
+    });
+    apply(read());
+  </script>
+</body>
+</html>

@@ -65,15 +65,35 @@ test('movement speed is capped in every direction', () => {
 
 test('the pointer is clamped to the water, so the hook never leaves the pond', () => {
   const h = { ...createHook(cfg), phase: 'sinking', x: 500, y: 300 };
-  const out = run(h, { pointer: { x: -500, y: -500 }, click: false }, 20);
-  assert.ok(out.x >= bounds.minX - 1e-6 && out.y >= bounds.surfaceY - 1e-6);
+  let out = h;
+  for (let i = 0; i < 1200; i++) {
+    out = stepHook(out, { pointer: { x: -500, y: -500 }, click: false }, 1 / 60, cfg, bounds);
+    if (out.phase === 'sinking') assert.ok(out.x >= bounds.minX - 1e-6 && out.y >= bounds.surfaceY - 1e-6);
+  }
 });
 
-test('a click while sinking pulls the hook back (early pull-back)', () => {
+test('a click while sinking does nothing (no pull-back)', () => {
   const h = { ...createHook(cfg), phase: 'sinking', x: 500, y: 300 };
-  const pulled = stepHook(h, { pointer: null, click: true }, 0.016, cfg, bounds);
-  assert.equal(pulled.phase, 'rising');
-  assert.equal(run(pulled, none, 10).phase, 'idle');
+  assert.equal(stepHook(h, { pointer: null, click: true }, 0.016, cfg, bounds).phase, 'sinking');
+});
+
+test('a cast with no bite is cancelled after castSeconds and the hook floats home', () => {
+  const slow = { ...cfg, castSeconds: 3 };
+  let h = { ...createHook(slow), phase: 'sinking', x: 500, y: 150, castTime: 0 };
+  const target = { x: 500, y: 150 };
+  for (let t = 0; t < 2.9; t += 1 / 60) h = stepHook(h, { pointer: target, click: false }, 1 / 60, slow, bounds);
+  assert.equal(h.phase, 'sinking');
+  for (let t = 0; t < 0.3; t += 1 / 60) h = stepHook(h, { pointer: target, click: false }, 1 / 60, slow, bounds);
+  assert.equal(h.phase, 'rising');
+  assert.equal(run(h, none, 10).phase, 'idle');
+});
+
+test('steering into the left or right side cancels the cast', () => {
+  for (const x of [-500, 5000]) {
+    const h = { ...createHook(cfg), phase: 'sinking', x: 500, y: 300, castTime: 0 };
+    const out = run(h, { pointer: { x, y: 300 }, click: false }, 10);
+    assert.notEqual(out.phase, 'sinking', `side ${x}`);
+  }
 });
 
 test('a click while rising is ignored', () => {
@@ -84,24 +104,4 @@ test('a click while rising is ignored', () => {
 test('a hooked hook ignores input', () => {
   const h = { ...createHook(cfg), phase: 'hooked', x: 500, y: 300, fishUid: 3 };
   assert.equal(stepHook(h, { pointer: { x: 10, y: 10 }, click: true }, 0.016, cfg, bounds), h);
-});
-
-// --- touch gestures ---
-import { startGesture, moveGesture, isTap, releasePullsBack, TAP_MAX_MS, TAP_MAX_MOVE_PX } from '../src/gesture.js';
-
-test('a short press that stays put is a tap; a drag or a long press is not', () => {
-  const g = startGesture(100, 100, 0, false);
-  assert.equal(isTap(g, TAP_MAX_MS - 1), true);
-  assert.equal(isTap(g, TAP_MAX_MS + 1), false);
-  assert.equal(isTap(moveGesture(g, 100 + TAP_MAX_MOVE_PX + 1, 100), 100), false);
-  assert.equal(isTap(moveGesture(g, 103, 102), 100), true);
-});
-
-test('releasing pulls the hook back only after a quick tap on a sinking hook that this press did not cast', () => {
-  const tap = startGesture(0, 0, 0, false);
-  assert.equal(releasePullsBack(tap, 100, 'sinking'), true);
-  assert.equal(releasePullsBack(tap, 100, 'idle'), false);
-  assert.equal(releasePullsBack(tap, 100, 'hooked'), false);
-  assert.equal(releasePullsBack(startGesture(0, 0, 0, true), 100, 'sinking'), false, 'the casting tap');
-  assert.equal(releasePullsBack(moveGesture(tap, 80, 0), 100, 'sinking'), false, 'a drag');
 });

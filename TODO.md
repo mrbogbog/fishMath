@@ -10,6 +10,7 @@ Everything here was discussed or is in the original spec ([overview.md](overview
 - Arcade Pop style applied to the interface, scene, angler, fish and collection (tester vote, [STYLE.md](STYLE.md)).
 - Fish size setting (default 60%), static fish spots, upright math text.
 - Responsive stage: the art, the fish and the hook use the whole window; the camera follows the window's shape.
+- Playtest notes batch 1: longer first-question timer, missed questions come back later, fish size up to 500%, fish cross the pond and spawn on a timer (no rounds), deeper water in portrait, no pull-back (casts cancel on a side, the bottom or after 10 s). Menu mockups are in [design/menu-proposals.html](design/menu-proposals.html).
 
 ---
 
@@ -45,11 +46,11 @@ Do this on the Stage 2 version, because the pop-up changes how the fight feels.
 
 - [ ] **Playtest and tune the fight.** The numbers in `src/tuning.json` come from a simulator with an assumed player. Watch real 5 to 8 year olds, then adjust grace time, drain, pull per answer and start progress. Watch for fights that drag near the break-even point (50 seconds or more) and for slow players losing large fish quickly.
 - [ ] **Test on real devices and tools:** real sound output and speech voices, a screen reader, the operating system's reduced-motion setting, and a range of window sizes.
-- [ ] **Confirm the remaining open questions** from the spec: round-end behavior (today the round ends when the pond is empty, then "New pond"), and final fish names and stats.
+- [ ] **Confirm the remaining open questions** from the spec: final fish names and stats. (Round-end is settled: there are no rounds, fish keep arriving.)
 - [ ] **Parent override of timer sensitivity** (grace time and drain) in settings, separate from Relaxed Mode.
 - [ ] **Custom number ranges** instead of only the four presets.
 - [ ] **Per-fish fight overrides.** The mechanism exists, but every species uses its size-class values. Make rare fish more distinct (deeper, longer to reach, different pacing).
-- [ ] **Fish respawn or longer rounds**, and **fish avoiding each other** (they overlap today). Adjust once there is playtest data.
+- [ ] **Fish avoiding each other** (they overlap today). Adjust once there is playtest data.
 
 **Checkpoint:** tuned numbers written back into `tuning.json` and the simulator, with notes on what testers did.
 
@@ -57,13 +58,14 @@ Do this on the Stage 2 version, because the pop-up changes how the fight feels.
 
 Built and checked in emulated phone, landscape-phone and tablet windows; **still needs real devices** (see the checklist below).
 
-- [x] **Touch steering:** a finger on the water casts; keep it down and drag to steer, with the hook held 70 px above the fingertip. Lifting the finger lets the hook sink; a quick tap on a sinking hook pulls it back (`src/gesture.js`).
+- [x] **One menu button, whole window is the pond:** the header and status bar are gone. A button in the top right opens a side drawer (Play on, Collection, Settings, Sound, Hints); a caught counter floats top left and a hint pill at the bottom. All three hide during a fight. Chosen from [design/menu-proposals.html](design/menu-proposals.html) (option A).
+- [x] **Touch steering:** a finger on the water casts; keep it down and drag to steer, with the hook held 70 px above the fingertip. Lifting the finger lets the hook sink. There is no pull-back gesture (removed after playtesting); a cast cancels itself on a side, the bottom or after 10 seconds.
 - [x] **44 px minimum touch targets:** buttons, checkboxes and radios (24 px, in 44 px rows), selects and sliders; the pop-up's answers are about 60 px tall.
 - [x] **Portrait layout:** on a tall, narrow screen the view is a closer slice of the pond (up to 720 units tall) that follows the hook sideways; the play range is a stretch a little wider than the screen so fish are always near; during a fight the camera keeps the hooked fish in the strip above the pop-up. Safe-area insets are respected, the header is compact, and the interface layer fills the screen.
 - [x] **Phone and tablet layouts** for the menu, settings, collection and break screens; short landscape phones get a compact header and a side-by-side pop-up.
 - [x] **Audio and speech unlock** on the first tap (`touchend`, `pointerup`, `click`), including a silent warm-up utterance for iOS.
 - [x] **Performance pass (light):** fish pictures are cached, the pond art is drawn once, and the camera is the only per-frame change to the scene. A deeper pass needs a real low-end phone.
-- [ ] **Real-device testing:** at least one iPhone, one Android phone and one tablet. Checklist: cast and steer with a finger; quick tap to pull back; pop-up readable and answers easy to hit; fish visible above the pop-up in portrait; rotate the device mid-fight; sound plays after the first tap; read-aloud works (iOS especially); no page scrolling or pull-to-refresh; notch and home-bar areas are clear; add to home screen.
+- [ ] **Real-device testing:** at least one iPhone, one Android phone and one tablet. Checklist: cast and steer with a finger; pop-up readable and answers easy to hit; fish visible above the pop-up in portrait; rotate the device mid-fight; sound plays after the first tap; read-aloud works (iOS especially); no page scrolling or pull-to-refresh; notch and home-bar areas are clear; add to home screen.
 - [ ] **Follow-ups once seen on devices:** a visible ring or dot under the fingertip, haptics, a "rotate your device" nudge if needed, and an app icon and web-app manifest for "Add to Home Screen".
 
 **Checkpoint:** a child can play a whole round on a phone and a tablet.

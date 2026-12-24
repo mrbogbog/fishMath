@@ -28,22 +28,43 @@ export function depthToY(scene, depth) {
 export function swimBounds(scene, species) {
   const room = fishCollider(species, { pxPerUnit: scene.pxPerUnit }).halfW * 1.45;
   const r = playRange(scene);
-  return { minX: r.min + scene.swim.edgeMargin + room, maxX: r.max - scene.swim.edgeMargin - room };
+  const minX = r.min + scene.swim.edgeMargin + room;
+  const maxX = r.max - scene.swim.edgeMargin - room;
+  if (minX > maxX) return { minX: (r.min + r.max) / 2, maxX: (r.min + r.max) / 2 }; // a fish wider than the pond
+  return { minX, maxX };
 }
 
-/** Create one swimming fish of the given species at a random spot in its depth range. */
-export function createSwimmer(species, uid, scene, rng) {
+/** How far past the play range's edge a fish's center must be before it is completely out of sight. */
+export function exitMargin(scene, species) {
+  return fishCollider(species, { pxPerUnit: scene.pxPerUnit }).halfW * 1.45 + 10;
+}
+
+/** Has this fish swum completely off the far side of the pond? (Fish are never gone from the side they entered.) */
+export function isOffscreen(fish, scene, species) {
+  const r = playRange(scene);
+  const m = exitMargin(scene, species);
+  return (fish.dir > 0 && fish.x > r.max + m) || (fish.dir < 0 && fish.x < r.min - m);
+}
+
+/**
+ * Create one swimming fish of the given species at a random depth in its range.
+ * `entering` starts it just off one side of the pond, heading in; otherwise it starts at a random spot.
+ */
+export function createSwimmer(species, uid, scene, rng, entering = false) {
   const [lo, hi] = species.depthRange;
   const { minX, maxX } = swimBounds(scene, species);
   const y = depthToY(scene, lo + rng() * (hi - lo));
+  const dir = rng() < 0.5 ? -1 : 1; // +1 faces right
+  const r = playRange(scene);
+  const x = entering ? (dir > 0 ? r.min - exitMargin(scene, species) : r.max + exitMargin(scene, species)) : minX + rng() * (maxX - minX);
   return {
     uid,
     speciesId: species.id,
     state: 'swimming', // 'swimming' | 'hooked'
-    x: minX + rng() * (maxX - minX),
+    x,
     y,
     baseY: y,
-    dir: rng() < 0.5 ? -1 : 1, // +1 faces right
+    dir,
     phase: rng() * TWO_PI,
     mode: 'cruise', // dart only: 'cruise' | 'burst'
     modeTimer: 0.5 + rng() * 2,
@@ -98,16 +119,6 @@ export function stepSwimmer(fish, species, ctx, dt, rng) {
       f.baseY += (dy / dist) * pull * dt;
       if (Math.abs(dx) > 25) f.dir = dx > 0 ? 1 : -1;
     }
-  }
-
-  // Turn around at the edges.
-  const { minX, maxX } = swimBounds(scene, species);
-  if (f.x < minX) {
-    f.x = minX;
-    f.dir = 1;
-  } else if (f.x > maxX) {
-    f.x = maxX;
-    f.dir = -1;
   }
 
   // Vertical position: base depth plus a gentle wobble, kept inside the water.

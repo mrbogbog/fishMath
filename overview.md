@@ -44,7 +44,7 @@ A fishing-themed web game that helps children (5+) practice basic math. The play
 
 ### Round structure
 
-- Fish **do not respawn** after being caught. **(Decided)** About **10 fish** are in the water at the start of a round. **[TUNE]**
+- **Updated after playtesting:** there are no rounds. Fish swim from one side of the pond to the other and leave; new fish arrive at random times (smaller fish more often), keeping about **10** in view on average. **[TUNE]**
 - A caught fish is removed from the pool. An escaped fish stays in the pool and swims off, then resumes normal swimming after a few seconds.
 - *Assumption, please confirm:* the round ends when the pool is empty (or the player chooses to stop), with a goodbye/summary screen and a "new pond" button that generates a fresh set of fish.
 
@@ -55,7 +55,7 @@ Steering is a second skill and a possible frustration point for 5-year-olds, so 
 - Hook eases toward the cursor (smoothed, not snapped).
 - Generous hook radius, with slight magnetism so nearby fish drift toward the hook.
 - Misses are free: if the hook reaches the bottom it floats back up and the player recasts at no cost.
-- Early pull-back: a click retrieves the hook if a cast is going badly.
+- No pull-back (removed after playtesting; awkward on touch). A cast cancels itself when the hook reaches the bottom or a side, or after 10 seconds with no bite.
 - Fish move gently (lazy drifts, sine waves). Faster, more erratic movement is reserved for rare species.
 - Parent-settings **assist** toggle: larger hook radius, and fish that swim toward the hook.
 

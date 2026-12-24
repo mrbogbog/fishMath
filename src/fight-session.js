@@ -7,7 +7,7 @@ import { resolveParams, createFight, step, answer } from './fight.js';
 /**
  * @param {{species: object, tuning: object, relaxed?: boolean, generator: {next: () => object}}} options
  */
-export function createSession({ species, tuning, relaxed = false, generator }) {
+export function createSession({ species, tuning, relaxed = false, generator, missed = [] }) {
   const params = resolveParams(species, tuning, { relaxed });
   return {
     speciesId: species.id,
@@ -15,6 +15,7 @@ export function createSession({ species, tuning, relaxed = false, generator }) {
     ui: tuning.ui,
     fight: createFight(params),
     question: generator.next(),
+    missed, // wrong answers to ask again: [{ question, wait }], wait = other questions to ask first
     lockouts: [], // seconds remaining per choice index (0 or missing = available)
     hintRemaining: 0, // after a wrong answer, the correct choice is highlighted for a moment
     flash: null, // { kind: 'correct' | 'wrong', remaining } for brief feedback
@@ -32,6 +33,24 @@ export function isLocked(session, index) {
 /** True while the fish is pulling back (grace window over, drain running). */
 export function isDraining(session) {
   return session.result === null && session.params.drainPerSecond > 0 && session.fight.sinceQuestion > session.params.graceSeconds;
+}
+
+/** The next question: a missed one that is due, otherwise a fresh one (which counts down the waits). */
+function nextQuestion(session, generator) {
+  const due = session.missed.findIndex((m) => m.wait <= 0);
+  if (due >= 0) {
+    const entry = session.missed[due];
+    const question = generator.reshuffle ? generator.reshuffle(entry.question) : entry.question;
+    return { question, missed: session.missed.filter((_, i) => i !== due) };
+  }
+  return { question: generator.next(), missed: session.missed.map((m) => ({ ...m, wait: m.wait - 1 })) };
+}
+
+/** Remember a missed question to ask again after 2 or 3 other questions. */
+function rememberMissed(session, generator) {
+  if (session.missed.some((m) => m.question.text === session.question.text)) return session.missed;
+  const wait = generator.roll ? generator.roll(2, 3) : 2;
+  return [...session.missed, { question: session.question, wait }];
 }
 
 function finish(session) {
@@ -67,10 +86,12 @@ export function chooseAnswer(session, index, generator) {
   const correct = index === session.question.correctIndex;
   const fight = answer(session.fight, session.params, correct);
   if (correct) {
+    const next = fight.status === 'fighting' ? nextQuestion(session, generator) : { question: session.question, missed: session.missed };
     return finish({
       ...session,
       fight,
-      question: fight.status === 'fighting' ? generator.next() : session.question,
+      question: next.question,
+      missed: next.missed,
       lockouts: [],
       hintRemaining: 0,
       flash: { kind: 'correct', remaining: session.ui.flashSeconds },
@@ -82,6 +103,7 @@ export function chooseAnswer(session, index, generator) {
   return finish({
     ...session,
     fight,
+    missed: rememberMissed(session, generator),
     lockouts,
     hintRemaining: session.ui.hintSeconds,
     flash: { kind: 'wrong', remaining: session.ui.flashSeconds },

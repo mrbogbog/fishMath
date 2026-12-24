@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import tuning from '../src/tuning.json' with { type: 'json' };
+import realTuning from '../src/tuning.json' with { type: 'json' };
 import { resolveParams, createFight, step, answer } from '../src/fight.js';
 
+// The model tests run with no intro grace, so the grace boundary is exact; the intro has its own test below.
+const tuning = { ...realTuning, defaults: { ...realTuning.defaults, introSeconds: 0 } };
 const D = tuning.defaults;
 const near = (actual, expected, eps = 1e-9) =>
   assert.ok(Math.abs(actual - expected) < eps, `expected ${actual} to be within ${eps} of ${expected}`);
@@ -110,4 +112,16 @@ test('state is never mutated', () => {
   step(s0, p, 10);
   answer(s0, p, true);
   assert.deepEqual(s0, snapshot);
+});
+
+test('the first question gets extra intro time before the fish starts pulling away', () => {
+  const p = resolveParams({ sizeClass: 'small' }, realTuning);
+  assert.ok(p.introSeconds > 0);
+  const quiet = step(createFight(p), p, p.introSeconds + p.graceSeconds - 0.1);
+  assert.equal(quiet.progress, p.startProgress, 'no drain during intro + grace');
+  const later = step(createFight(p), p, p.introSeconds + p.graceSeconds + 2);
+  near(later.progress, p.startProgress - p.drainPerSecond * 2);
+  // After an answer the next question only gets the normal grace.
+  const next = answer(createFight(p), p, true);
+  assert.equal(next.sinceQuestion, 0);
 });

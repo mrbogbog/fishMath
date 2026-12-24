@@ -7,7 +7,7 @@ import { OPERATIONS } from './questions.js';
 export const LEVELS = Object.keys(presets);
 export const BREAK_OPTIONS = [0, 5, 10, 15, 20]; // minutes of play before a gentle break suggestion; 0 = never
 export const CHOICE_OPTIONS = ['auto', 3, 4];
-export const FISH_SCALE = Object.freeze({ min: 0.4, max: 1.2, step: 0.05, version: 2 });
+export const FISH_SCALE = Object.freeze({ min: 0.4, max: 5, step: 0.05, version: 2 });
 
 export const DEFAULT_SETTINGS = Object.freeze({
   level: 'beginner',
@@ -18,7 +18,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   breakMinutes: 10,
   sound: true, // sound effects on or off
   volume: 0.6, // 0 to 1, in steps of 0.1
-  fishScale: 0.6, // how large the fish are drawn, as a multiple of the roster's base size (0.4 to 1.2)
+  fishScale: 0.6, // how large the fish are drawn, as a multiple of the roster's base size (0.4 to 5)
   fishScaleVersion: 2, // which size baseline fishScale was saved against (keep equal to FISH_SCALE.version)
   seenIntro: false, // the first-time hints (how to cast and steer) have been shown
   readAloud: false, // speak each question automatically (there is always a "Hear it" button too)

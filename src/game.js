@@ -2,14 +2,15 @@
 // All game rules live in world.js, hook.js, swim.js, fight.js, fight-session.js, questions.js,
 // settings.js, collection.js and storage.js; this file only wires them to the page.
 
-import { createWorld, stepWorld, hookedFish, releaseFish, catchFish, isRoundOver } from './world.js';
+import { createWorld, refitDepth, stepWorld, hookedFish, releaseFish, catchFish } from './world.js';
 import { createSession, stepSession, chooseAnswer, isLocked, isDraining, isSessionDone, streakCheer } from './fight-session.js';
 import { createGenerator } from './questions.js';
 import { fishAnchor, fishCollider } from './fish-render.js';
 import { fishStyledSvg, FISH_PAD } from './art.js';
 import { sceneBackgroundSvg, anglerSvg } from './scene-art.js';
-import { cameraTarget, fullView, easeCamera, viewBoxAttr, playRange, playBounds, FIGHT_BOTTOM_PAD } from './camera.js';
-import { FINGER_LIFT_PX, startGesture, moveGesture, releasePullsBack } from './gesture.js';
+import { cameraTarget, fullView, easeCamera, viewBoxAttr, playRange, playBounds, waterDepthExtra, worldBottom, FIGHT_BOTTOM_PAD } from './camera.js';
+/** How far above the fingertip the hook is held, in screen pixels, so a finger never hides it. */
+const FINGER_LIFT_PX = 70;
 import { sanitizeSettings, generatorSettings, shouldSuggestBreak, LEVELS } from './settings.js';
 import { recordCatch, markAllSeen, emptyCollection } from './collection.js';
 import { collectionHtml } from './collection-view.js';
@@ -88,14 +89,23 @@ const rng = createRng(seed);
 // and fish and the hook may use the whole visible width.
 const stageEl = $('stage');
 let aspect = scene.width / scene.height;
+scene.baseFloorY = scene.floorY;
+let world = null; // set just below, once the stage has been measured
 function measureStage() {
   const r = stageEl.getBoundingClientRect();
   if (r.width > 0 && r.height > 0) aspect = r.width / r.height;
   scene.playX = playBounds(scene, aspect);
+  // A tall window gets a deeper pond (more water below) instead of more sky. Fish keep their relative depth.
+  const oldFloorY = scene.floorY;
+  scene.floorY = scene.baseFloorY + waterDepthExtra(scene, aspect);
+  if (scene.floorY !== oldFloorY) {
+    $('background').innerHTML = sceneBackgroundSvg(scene);
+    if (world) world = refitDepth(world, oldFloorY);
+  }
 }
 measureStage();
 new ResizeObserver(measureStage).observe(stageEl);
-let world = newWorld();
+world = newWorld();
 let session = null; // the current fight, or null
 let generator = null;
 let sessionCount = 0; // gives each fight a stable id (the session object itself is replaced every frame)
@@ -124,7 +134,7 @@ function showScreen(name) {
   screen = name;
   for (const id of SCREEN_IDS) $(`screen-${id}`).hidden = id !== name;
   // While a screen is open the rest of the page is inert, so keyboard focus and screen readers stay in the dialog.
-  for (const el of document.querySelectorAll('header, #status, #stage')) el.inert = Boolean(name);
+  for (const el of document.querySelectorAll('#stage')) el.inert = Boolean(name);
   speaker.cancel();
   if (name) {
     $(`screen-${name}`).querySelector('button, input, select')?.focus();
@@ -154,12 +164,33 @@ function backFromScreen() {
 $('menuPlay').addEventListener('click', closeScreen);
 $('menuCollection').addEventListener('click', () => openFrom('collection'));
 $('menuSettings').addEventListener('click', () => openFrom('settings'));
-$('btnMenu').addEventListener('click', () => showScreen('menu'));
-$('btnCollection').addEventListener('click', () => openFrom('collection'));
-$('btnSettings').addEventListener('click', () => openFrom('settings'));
+
+// --- Side drawer menu (the button in the top right corner) ---
+let drawerOpen = false;
+function setDrawer(open) {
+  drawerOpen = open && !session; // never during a fight
+  $('drawer').classList.toggle('open', drawerOpen);
+  $('dim').hidden = !drawerOpen;
+  $('btnMenu').setAttribute('aria-expanded', String(drawerOpen));
+  $('drawer').inert = !drawerOpen;
+  if (drawerOpen) $('drawerPlay').focus();
+  else if (!screen) $('btnMenu').focus?.();
+}
+setDrawer(false);
+$('soundState').textContent = settings.sound ? 'On' : 'Off';
+$('drawerSound').classList.toggle('off', !settings.sound);
+$('btnMenu').addEventListener('click', () => setDrawer(!drawerOpen));
+$('dim').addEventListener('click', () => setDrawer(false));
+$('drawerPlay').addEventListener('click', () => setDrawer(false));
+$('drawerSound').addEventListener('click', () => applySettings({ ...settings, sound: !settings.sound }));
+$('drawerHints').addEventListener('click', () => {
+  applySettings({ ...settings, seenIntro: false }); // show the first-time hints again
+  setDrawer(false);
+});
+$('btnCollection').addEventListener('click', () => { setDrawer(false); openFrom('collection'); });
+$('btnSettings').addEventListener('click', () => { setDrawer(false); openFrom('settings'); });
 $('settingsDone').addEventListener('click', backFromScreen);
 $('collectionDone').addEventListener('click', backFromScreen);
-$('overlayCollection').addEventListener('click', () => openFrom('collection'));
 $('breakContinue').addEventListener('click', () => {
   playSeconds = 0;
   closeScreen();
@@ -169,7 +200,8 @@ $('breakDone').addEventListener('click', () => {
   showScreen('menu');
 });
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && (screen === 'settings' || screen === 'collection')) backFromScreen();
+  if (e.key === 'Escape' && drawerOpen) setDrawer(false);
+  else if (e.key === 'Escape' && (screen === 'settings' || screen === 'collection')) backFromScreen();
 });
 
 // --- Settings form ---
@@ -203,6 +235,9 @@ function syncSettingsForm() {
 
 function applySettings(next) {
   settings = sanitizeSettings(next);
+  $('soundState').textContent = settings.sound ? 'On' : 'Off';
+  $('drawerSound').classList.toggle('off', !settings.sound);
+  $('drawerSound').setAttribute('aria-pressed', String(settings.sound));
   applyFishScale();
   world = { ...world, assist: settings.assist };
   audio.setEnabled(settings.sound);
@@ -258,38 +293,30 @@ function toWorld(e, liftPx = 0) {
 // A finger holds the hook above the fingertip, so it never hides what it is steering.
 const isTouch = (e) => e.pointerType === 'touch';
 const lift = (e) => (isTouch(e) ? FINGER_LIFT_PX : 0);
-let gesture = null; // the finger currently down, if any
 svg.addEventListener('pointermove', (e) => {
   pointer = toWorld(e, lift(e));
-  if (gesture && isTouch(e)) gesture = moveGesture(gesture, e.clientX, e.clientY);
   keyPointer = null; // the mouse or finger takes over from the keyboard
 });
 svg.addEventListener('pointerleave', (e) => {
   if (!isTouch(e)) pointer = null;
 });
 svg.addEventListener('pointercancel', () => {
-  gesture = null;
   pointer = null;
 });
 svg.addEventListener('pointerdown', (e) => {
   pointer = toWorld(e, lift(e));
   if (!isTouch(e)) {
-    click = true; // a mouse click casts, and pulls back
+    click = true; // a mouse click casts
     return;
   }
-  // A finger casts the moment it lands; a later quick tap (on release) pulls the hook back.
-  const casting = world.hook.phase === 'idle';
-  gesture = startGesture(e.clientX, e.clientY, performance.now(), casting);
-  if (casting) click = true;
+  if (world.hook.phase === 'idle') click = true; // a finger casts the moment it lands
 });
 const endGesture = (e) => {
-  if (!gesture || !isTouch(e)) return;
-  if (releasePullsBack(gesture, performance.now(), world.hook.phase)) click = true;
-  gesture = null;
+  if (!isTouch(e)) return;
   pointer = null; // finger up: the hook sinks straight down until the next touch
 };
 svg.addEventListener('pointerup', endGesture);
-// Keyboard play: arrow keys steer a virtual pointer, Space casts and pulls back, 1 to 4 answer.
+// Keyboard play: arrow keys steer a virtual pointer, Space casts, 1 to 4 answer.
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const heldArrows = new Set();
 let keyPointer = null;
@@ -325,9 +352,6 @@ document.addEventListener('click', (e) => {
   if (button && !button.classList.contains('choice') && button.id !== 'hearIt') audio.play('click');
 });
 
-$('newPond').addEventListener('click', () => {
-  world = newWorld();
-});
 $('hearIt').addEventListener('click', () => {
   if (session) speaker.speak(fullQuestionSpeech(session.question));
 });
@@ -355,12 +379,15 @@ function startSession() {
   const fish = hookedFish(world);
   const species = world.speciesById[fish.speciesId];
   generator = createGenerator(generatorSettings(settings), rng);
-  session = { ...createSession({ species, tuning, relaxed: settings.relaxed, generator }), uid: ++sessionCount };
+  setDrawer(false);
+  session = { ...createSession({ species, tuning, relaxed: settings.relaxed, generator, missed: carriedMissed }), uid: ++sessionCount };
   builtQuestion = null;
 }
 
+let carriedMissed = []; // wrong answers carry over to the next fish
 function endSession() {
   speaker.cancel();
+  carriedMissed = session?.missed ?? [];
   session = null;
   generator = null;
   builtQuestion = null;
@@ -519,29 +546,26 @@ function confettiAtPercent(left, top) {
 const STATUS = coarse
   ? {
       idle: 'Tap the water to cast.',
-      sinking: 'Drag to steer the hook to a fish. Tap quickly to pull back.',
+      sinking: 'Drag to steer to a fish. Sides send the hook home.',
       rising: 'Bringing the hook back up. No harm done!',
       hooked: 'Answer the math to reel it in!',
     }
   : {
   idle: 'Click or press Space to cast.',
-  sinking: 'Steer the hook with the mouse or the arrow keys toward a fish. Click or press Space to pull back.',
+  sinking: 'Steer with the mouse or arrow keys. Sides and bottom send the hook home.',
   rising: 'Bringing the hook back up. No harm done!',
   hooked: 'Answer the math to reel it in! You can click an answer or press 1, 2, 3 or 4.',
 };
 let lastHeader = '';
 function updateStatus() {
-  $('statusText').textContent = STATUS[world.hook.phase] ?? '';
-  const counts = {};
-  for (const id of world.caught) counts[id] = (counts[id] ?? 0) + 1;
-  const text = world.caught.length
-    ? 'This round: ' + Object.entries(counts).map(([id, c]) => `${world.speciesById[id].name} x${c}`).join(', ')
-    : 'This round: nothing yet';
+  const fighting = Boolean(session);
+  document.body.classList.toggle('fighting', fighting); // the pop-up takes over: no corner button, counter or hint
+  $('statusText').textContent = fighting ? '' : STATUS[world.hook.phase] ?? '';
   const unseen = collection.unseen.length;
-  const header = `${text}|${unseen}`;
+  const header = `${world.caught.length}|${unseen}`;
   if (header !== lastHeader) {
     lastHeader = header;
-    $('caught').textContent = text;
+    $('caught').innerHTML = `Caught <b>${world.caught.length}</b>`;
     $('newBadge').hidden = unseen === 0;
     $('newBadge').textContent = String(unseen);
   }
@@ -649,19 +673,6 @@ function drawCamera(dt) {
   svg.setAttribute('viewBox', viewBoxAttr(view));
 }
 
-let lastOverShown = false;
-function drawOverlay() {
-  const over = isRoundOver(world) && !session;
-  $('overlay').classList.toggle('show', over);
-  if (over && !lastOverShown) {
-    const counts = {};
-    for (const id of world.caught) counts[id] = (counts[id] ?? 0) + 1;
-    const list = Object.entries(counts).map(([id, c]) => `${world.speciesById[id].name} x${c}`).join(', ');
-    $('overlaySummary').textContent = world.caught.length ? `You caught ${world.caught.length} fish: ${list}. Great fishing!` : 'Great fishing!';
-  }
-  lastOverShown = over;
-}
-
 // --- Loop ---
 let last = performance.now();
 // Browsers stop animation frames in a hidden tab, so a fight simply waits. Make sure nothing else carries on
@@ -677,13 +688,13 @@ function frame(now) {
   // A fight is never ticking behind a screen. The main menu lets the pond swim on by itself when nobody is fishing.
   const ambient = screen === 'menu' && !session;
   if (!screen || ambient) {
-    const live = !screen;
+    const live = !screen && !drawerOpen;
     const fight = live && session ? { progress: session.fight.progress, startProgress: session.params.startProgress } : null;
     if (live && heldArrows.size) {
       keyPointer ??= { x: world.hook.x, y: Math.max(world.hook.y, scene.surfaceY + 20) };
       for (const key of heldArrows) {
         keyPointer.x = Math.min(playRange(scene).max, Math.max(playRange(scene).min, keyPointer.x + ARROWS[key][0] * KEY_SPEED * dt));
-        keyPointer.y = Math.min(scene.height, Math.max(0, keyPointer.y + ARROWS[key][1] * KEY_SPEED * dt));
+        keyPointer.y = Math.min(worldBottom(scene), Math.max(0, keyPointer.y + ARROWS[key][1] * KEY_SPEED * dt));
       }
       pointer = keyPointer;
     }
@@ -730,8 +741,7 @@ function frame(now) {
   drawCoach();
   drawBanner();
   updateStatus();
-  drawOverlay();
-  requestAnimationFrame(frame);
+    requestAnimationFrame(frame);
 }
 showScreen('menu');
 requestAnimationFrame(frame);

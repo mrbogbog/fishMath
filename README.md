@@ -42,6 +42,7 @@ Prints sample questions with their answer choices. Options: `--level`, `--ops ad
 | `/?seed=123` | The same pond every time (the seed controls fish and questions) |
 | `/?debug` | Adds a "Hitboxes" checkbox that draws bite and magnet areas, and exposes `window.__game` in the console (development only) |
 | `/debug/fish.html` | Every fish at in-game scale, with animation, flip and grayscale toggles |
+| `/design/menu-proposals.html` | Four mock menus for the corner menu button (A, the side drawer, was chosen and built), with a vote form |
 | `/design/popup-proposals.html` | Eight working proposals for the fishing pop-up (look, entrance animation and progress style), phone-sized, with a vote form |
 | `/design/proposals.html` | Four visual-style proposals each for the interface, the angler and the fish, with a vote form for testers |
 
@@ -58,10 +59,10 @@ Notes: all paths are relative, so the project sub-path works. `.nojekyll` stops 
 ## How to play
 
 1. Press **Play**, then click (or press Space) to cast.
-2. Steer the hook toward a fish with the mouse or the arrow keys. Nearby fish drift toward it. A fish is hooked automatically when the hook touches it. Clicking again pulls the hook back, and a hook that reaches the bottom floats back up for free.
-3. A question appears. Click an answer or press **1 to 4**. A correct answer pulls the fish up. After a grace period the fish slowly pulls back, so a slow answer loses ground. A wrong answer costs a little progress and locks that button for a second, and the right answer is shown briefly.
+2. Steer the hook toward a fish with the mouse or the arrow keys. Nearby fish drift toward it. A fish is hooked automatically when the hook touches it. There is no pull-back button: a cast ends by itself, floating back up for free, when the hook reaches the bottom or a side, or after 10 seconds with no bite.
+3. A question appears. Click an answer or press **1 to 4**. A correct answer pulls the fish up. After a grace period the fish slowly pulls back, so a slow answer loses ground. The first question of a fight gets a few extra seconds. A wrong answer costs a little progress and locks that button for a second, the right answer is shown for two seconds, and that question comes back after two or three others (even in the next fight) to help it stick.
 4. Reach the surface to catch the fish. If it gets away, it swims off and comes back later. **Let it go** ends a fight at any time with no penalty.
-5. Fish do not respawn. When the pond is empty, start a new one. Catches go into the **Collection**.
+5. Fish swim across the pond from one side to the other and leave. New ones arrive at random, about ten in view on average, and small fish are more common than large ones. There are no rounds. Catches go into the **Collection**.
 
 Settings (saved on the device): math level, operations, number of answer buttons, Relaxed Mode (the fish never pulls back), steering help, sound and volume, read-aloud, and how often to suggest a break.
 

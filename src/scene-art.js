@@ -49,7 +49,8 @@ function hills(surfaceY, x0, x1, { base, a1, k1, p1, a2, k2, p2 }, fill) {
 
 /** Sky, water, seabed, and waves. Draw this first, behind the fish. */
 export function sceneBackgroundSvg(scene) {
-  const { width: W, height: H, surfaceY: S, floorY: F } = scene;
+  const { width: W, surfaceY: S, floorY: F } = scene;
+  const H = F + 40; // the art's bottom edge: the base scene's height, or deeper when the window is tall
   const rng = createRng(20240601);
   const out = [];
 

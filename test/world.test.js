@@ -4,9 +4,9 @@ import roster from '../src/fish.json' with { type: 'json' };
 import scene from '../src/scene.json' with { type: 'json' };
 import { createRng } from '../src/rng.js';
 import { fishCollider, fishAnchor, fishSize } from '../src/fish-render.js';
-import { createSwimmer, stepSwimmer, swimBounds, waterTop, waterBottom } from '../src/swim.js';
+import { createSwimmer, stepSwimmer, swimBounds, isOffscreen, exitMargin, waterTop, waterBottom } from '../src/swim.js';
 import { hookBounds } from '../src/hook.js';
-import { createWorld, stepWorld, hookedFish, releaseFish, catchFish, isRoundOver } from '../src/world.js';
+import { createWorld, stepWorld, hookedFish, releaseFish, catchFish } from '../src/world.js';
 
 const idle = { pointer: null, click: false };
 const mk = (seed = 1, options = {}) => ({ rng: createRng(seed + 1000), world: createWorld({ roster, scene, rng: createRng(seed), ...options }) });
@@ -55,27 +55,86 @@ test('rare fish are, on average, rarer than common fish', () => {
   assert.ok(common > rare * 2, `${common} common vs ${rare} rare`);
 });
 
-test('fish stay inside the pond and inside the water for a long time, for every swim pattern', () => {
+test('fish stay inside the water vertically for a long time, for every swim pattern', () => {
   for (const s of roster) {
     const rng = createRng(11);
     let f = createSwimmer(s, 1, scene, rng);
-    const b = swimBounds(scene, s);
     for (let i = 0; i < 60 * 120; i++) {
       const time = i / 60;
       f = stepSwimmer(f, s, { time, scene, hook: { x: 0, y: 0 }, magnetActive: false, assist: false }, 1 / 60, rng);
-      assert.ok(f.x >= b.minX - 1e-6 && f.x <= b.maxX + 1e-6, `${s.id} x=${f.x} at ${time}s`);
       assert.ok(f.y >= waterTop(scene) - 1e-6 && f.y <= waterBottom(scene) + 1e-6, `${s.id} y=${f.y} at ${time}s`);
     }
   }
 });
 
-test('fish turn around at the edges', () => {
+test('fish keep swimming the way they face: they cross the pond instead of turning at the edges', () => {
   const s = species('minnow');
   const rng = createRng(2);
   const b = swimBounds(scene, s);
   let f = { ...createSwimmer(s, 1, scene, rng), x: b.maxX - 0.1, dir: 1 };
   f = stepSwimmer(f, s, { time: 0, scene, hook: { x: 0, y: 0 }, magnetActive: false, assist: false }, 0.1, rng);
-  assert.equal(f.dir, -1);
+  assert.equal(f.dir, 1);
+  assert.ok(f.x > b.maxX);
+});
+
+test('a fish is gone only once it is completely past the side it is heading for', () => {
+  const s = species('bass');
+  const r = scene.playX ?? { min: 0, max: scene.width };
+  const m = exitMargin(scene, s);
+  const base = createSwimmer(s, 1, scene, createRng(1));
+  assert.equal(isOffscreen({ ...base, dir: 1, x: r.max + m - 1 }, scene, s), false);
+  assert.equal(isOffscreen({ ...base, dir: 1, x: r.max + m + 1 }, scene, s), true);
+  assert.equal(isOffscreen({ ...base, dir: -1, x: r.min - m - 1 }, scene, s), true);
+  assert.equal(isOffscreen({ ...base, dir: 1, x: r.min - m - 1 }, scene, s), false, 'still entering');
+});
+
+test('an entering fish starts off to one side, heading in', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const s = species('trout');
+    const f = createSwimmer(s, 1, scene, createRng(seed), true);
+    assert.equal(isOffscreen(f, scene, s), false);
+    assert.ok(f.dir > 0 ? f.x < 0 : f.x > scene.width, `starts outside (x=${f.x})`);
+  }
+});
+
+test('fish swim across and leave, new fish arrive on a timer, and the pond stays near its usual number', () => {
+  const { world, rng } = mk(7);
+  let w = world;
+  const uids = new Set(w.fish.map((f) => f.uid));
+  let sum = 0;
+  let samples = 0;
+  for (let i = 0; i < 60 * 600; i++) {
+    w = stepWorld(w, idle, 1 / 60, rng);
+    for (const f of w.fish) uids.add(f.uid);
+    if (i > 60 * 60 && i % 60 === 0) {
+      sum += w.fish.length;
+      samples++;
+    }
+  }
+  assert.ok(uids.size > scene.fishCount * 4, `${uids.size} different fish passed through`);
+  const average = sum / samples;
+  assert.ok(Math.abs(average - scene.fishCount) < 3, `average ${average.toFixed(1)} fish (target ${scene.fishCount})`);
+});
+
+test('small fish arrive more often than large ones', () => {
+  const { world, rng } = mk(9);
+  let w = world;
+  const seen = new Map();
+  for (let i = 0; i < 60 * 1800; i++) {
+    w = stepWorld(w, idle, 1 / 60, rng);
+    for (const f of w.fish) seen.set(f.uid, f.speciesId);
+  }
+  const bySize = { small: 0, medium: 0, large: 0 };
+  for (const id of seen.values()) bySize[species(id).sizeClass]++;
+  assert.ok(bySize.small > bySize.medium && bySize.medium > bySize.large, JSON.stringify(bySize));
+});
+
+test('a fish wider than the pond still has a sensible swim range', () => {
+  const huge = { ...scene, pxPerUnit: scene.pxPerUnit * 8 };
+  const b = swimBounds(huge, species('koi'));
+  assert.ok(Number.isFinite(b.minX) && b.minX <= b.maxX);
+  const f = createSwimmer(species('koi'), 1, huge, createRng(1));
+  assert.ok(Number.isFinite(f.x));
 });
 
 test('dart fish alternate slow cruising and fast bursts', () => {
@@ -175,17 +234,15 @@ test('releasing a fish sends it swimming, makes it ignore the hook for a while, 
   assert.equal(w.hook.phase, 'hooked');
 });
 
-test('catching removes the fish for good (no respawn), records it, and ends the round when the pond is empty', () => {
+test('catching removes the fish, records it, and sends the hook home; the pond refills by itself', () => {
   const { world, rng } = setup({ hookPos: { x: 500, y: 300 } });
   let w = stepWorld(world, idle, 1 / 60, rng);
-  assert.equal(isRoundOver(w), false);
   w = catchFish(w);
   assert.deepEqual(w.caught, ['bluegill']);
   assert.equal(w.fish.length, 0);
   assert.equal(w.hook.phase, 'rising');
-  for (let i = 0; i < 600; i++) w = stepWorld(w, idle, 1 / 60, rng);
-  assert.equal(w.fish.length, 0, 'nothing respawns');
-  assert.equal(isRoundOver(w), true);
+  for (let i = 0; i < 60 * 120; i++) w = stepWorld(w, idle, 1 / 60, rng);
+  assert.ok(w.fish.length > 0, 'new fish arrived');
 });
 
 test('release and catch do nothing when no fish is hooked', () => {
@@ -285,5 +342,6 @@ test('fish and the hook use the whole window when the play range is widened', ()
   const s = roster[0];
   assert.ok(swimBounds(wide, s).minX < swimBounds(scene, s).minX - 250);
   assert.ok(swimBounds(wide, s).maxX > swimBounds(scene, s).maxX + 250);
+  assert.ok(exitMargin(wide, s) > 0);
   assert.ok(hookBounds(wide).minX < 0 && hookBounds(wide).maxX > scene.width);
 });

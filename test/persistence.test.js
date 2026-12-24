@@ -226,7 +226,8 @@ test('after the collection is viewed, the NEW badge is gone', () => {
 test('fish size setting is clamped and rounded to 5 percent steps', async () => {
   const { sanitizeSettings, DEFAULT_SETTINGS } = await import('../src/settings.js');
   assert.equal(sanitizeSettings({}).fishScale, DEFAULT_SETTINGS.fishScale);
-  assert.equal(sanitizeSettings({ fishScaleVersion: 2, fishScale: 5 }).fishScale, 1.2);
+  assert.equal(sanitizeSettings({ fishScaleVersion: 2, fishScale: 9 }).fishScale, 5);
+  assert.equal(sanitizeSettings({ fishScaleVersion: 2, fishScale: 4.5 }).fishScale, 4.5);
   assert.equal(sanitizeSettings({ fishScaleVersion: 2, fishScale: 0 }).fishScale, 0.4);
   assert.equal(sanitizeSettings({ fishScaleVersion: 2, fishScale: 0.62 }).fishScale, 0.6);
   assert.equal(sanitizeSettings({ fishScaleVersion: 2, fishScale: 'big' }).fishScale, DEFAULT_SETTINGS.fishScale);

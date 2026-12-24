@@ -48,6 +48,15 @@ export function createGenerator(settings, rng) {
   const s = normalizeSettings(settings);
   let lastKey = null;
   return {
+    /** A random whole number in [min, max], from the generator's own rng. */
+    roll(min, max) {
+      return min + Math.floor(rng() * (max - min + 1));
+    },
+    /** The same question with its choices shuffled again (for re-asking a missed question). */
+    reshuffle(question) {
+      const choices = shuffle(question.choices, rng);
+      return { ...question, choices, correctIndex: choices.indexOf(question.answer) };
+    },
     next() {
       for (let attempt = 0; attempt < 50; attempt++) {
         const op = s.operations[Math.floor(rng() * s.operations.length)];

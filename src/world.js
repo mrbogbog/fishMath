@@ -5,40 +5,79 @@
 
 import { fishCollider } from './fish-render.js';
 import { createHook, stepHook, hookBounds } from './hook.js';
-import { createSwimmer, stepSwimmer } from './swim.js';
+import { createSwimmer, stepSwimmer, isOffscreen } from './swim.js';
+import { playRange } from './camera.js';
 
-/**
- * Pick the starting fish: weighted by rarity, with a per-species cap by rarity.
- * Fish do not respawn, so this is the whole round.
- */
+const weightOf = (s, scene) => scene.rarityWeights[s.rarity] * (scene.sizeWeights?.[s.sizeClass] ?? 1);
+
+/** Pick one species: weighted by rarity and size (small fish are most common), skipping species at their cap. */
+function pickOne(roster, scene, counts, rng) {
+  const open = roster.filter((s) => (counts.get(s.id) ?? 0) < scene.maxPerSpecies[s.rarity]);
+  if (!open.length) return null;
+  const total = open.reduce((sum, s) => sum + weightOf(s, scene), 0);
+  let roll = rng() * total;
+  const species = open.find((s) => (roll -= weightOf(s, scene)) < 0) ?? open[open.length - 1];
+  counts.set(species.id, (counts.get(species.id) ?? 0) + 1);
+  return species;
+}
+
+/** Pick the starting fish. */
 function pickSpecies(roster, scene, rng) {
   const counts = new Map();
   const picks = [];
   while (picks.length < scene.fishCount) {
-    const open = roster.filter((s) => (counts.get(s.id) ?? 0) < scene.maxPerSpecies[s.rarity]);
-    if (!open.length) break;
-    const total = open.reduce((sum, s) => sum + scene.rarityWeights[s.rarity], 0);
-    let roll = rng() * total;
-    const species = open.find((s) => (roll -= scene.rarityWeights[s.rarity]) < 0) ?? open[open.length - 1];
-    counts.set(species.id, (counts.get(species.id) ?? 0) + 1);
-    picks.push(species);
+    const s = pickOne(roster, scene, counts, rng);
+    if (!s) break;
+    picks.push(s);
   }
   return picks;
 }
+
+const PATTERN_SPEED = { drift: 0.8, sine: 1, dart: 0.85 };
+
+/** The average swimming speed of a fish, used to work out how often new ones must arrive to keep the pond full. */
+function meanSpeed(roster, scene) {
+  let total = 0;
+  let weight = 0;
+  for (const s of roster) {
+    const w = weightOf(s, scene);
+    total += w * s.swim.speed * (PATTERN_SPEED[s.swim.pattern] ?? 1);
+    weight += w;
+  }
+  return total / weight;
+}
+
+/** Seconds until the next fish arrives: random, and steered so the pond stays near `fishCount` fish on average. */
+function nextSpawnDelay(world, rng) {
+  const { scene } = world;
+  const r = playRange(scene);
+  const crossing = (r.max - r.min + 160) / world.meanSpeed; // seconds for an average fish to cross
+  const target = scene.fishCount;
+  const swimming = world.fish.filter((f) => f.state === 'swimming').length + (hookedCount(world) ? 1 : 0);
+  const mean = (crossing / target) * Math.min(1.6, Math.max(0.4, (swimming + 1) / target));
+  return -Math.log(1 - rng()) * mean; // exponential: arrivals are random, not evenly spaced
+}
+const hookedCount = (world) => world.fish.filter((f) => f.state === 'hooked').length;
 
 /**
  * @param {{roster: object[], scene: object, rng: () => number, assist?: boolean}} options
  */
 export function createWorld({ roster, scene, rng, assist = false }) {
-  return {
+  const fish = pickSpecies(roster, scene, rng).map((s, i) => createSwimmer(s, i + 1, scene, rng));
+  const world = {
     scene,
+    roster,
     speciesById: Object.fromEntries(roster.map((s) => [s.id, s])),
+    meanSpeed: meanSpeed(roster, scene),
     time: 0,
     assist,
     hook: createHook(scene.hook),
-    fish: pickSpecies(roster, scene, rng).map((s, i) => createSwimmer(s, i + 1, scene, rng)),
+    fish,
+    nextUid: fish.length + 1,
+    nextSpawn: 0,
     caught: [], // species ids, in order
   };
+  return { ...world, nextSpawn: nextSpawnDelay(world, rng) };
 }
 
 /** Does the hook touch this fish? The fish is an ellipse grown by the hook radius. Returns a distance score (<= 1 is a hit). */
@@ -88,6 +127,17 @@ export function stepWorld(world, input, dt, rng) {
   const ctx = { time, scene, hook, magnetActive: hook.phase === 'sinking', assist: world.assist };
   let fish = world.fish.map((f) => stepSwimmer(f, world.speciesById[f.speciesId], ctx, dt, rng));
 
+  // Fish that have crossed the pond are gone; new ones arrive at random from either side.
+  fish = fish.filter((f) => f.state !== 'swimming' || !isOffscreen(f, scene, world.speciesById[f.speciesId]));
+  let { nextUid, nextSpawn } = world;
+  if (time >= nextSpawn) {
+    const counts = new Map();
+    for (const f of fish) counts.set(f.speciesId, (counts.get(f.speciesId) ?? 0) + 1);
+    const species = pickOne(world.roster, scene, counts, rng);
+    if (species && fish.length < scene.fishCount * 2) fish = [...fish, createSwimmer(species, nextUid++, scene, rng, true)];
+    nextSpawn = time + nextSpawnDelay({ ...world, fish }, rng);
+  }
+
   // Automatic bite: the first fish the hook touches is hooked immediately.
   if (hook.phase === 'sinking') {
     let best = -1;
@@ -126,7 +176,7 @@ export function stepWorld(world, input, dt, rng) {
     return { ...f, x: f.x + (tx - f.x) * k, y: f.y + (ty - f.y) * k, baseY: hook.y };
   });
 
-  return { ...world, time, hook, fish };
+  return { ...world, time, hook, fish, nextUid, nextSpawn };
 }
 
 export function hookedFish(world) {
@@ -149,7 +199,7 @@ export function releaseFish(world) {
   };
 }
 
-/** The fish is caught: it leaves the pond for good (no respawn) and is recorded. */
+/** The fish is caught: it leaves the pond and is recorded (new fish keep arriving on their own). */
 export function catchFish(world) {
   const hooked = hookedFish(world);
   if (!hooked) return world;
@@ -161,7 +211,15 @@ export function catchFish(world) {
   };
 }
 
-/** The round ends when no fish are left in the pond. */
-export function isRoundOver(world) {
-  return world.fish.length === 0;
+/**
+ * The pond got deeper or shallower (the window changed shape): move every free fish to the same relative depth.
+ * `oldFloorY` is where the floor was before `world.scene.floorY` changed.
+ */
+export function refitDepth(world, oldFloorY) {
+  const { scene } = world;
+  if (oldFloorY === scene.floorY) return world;
+  const top = scene.surfaceY + scene.waterMarginTop;
+  const ratio = (scene.floorY - scene.waterMarginBottom - top) / (oldFloorY - scene.waterMarginBottom - top);
+  const move = (y) => top + (y - top) * ratio;
+  return { ...world, fish: world.fish.map((f) => (f.state === 'swimming' ? { ...f, baseY: move(f.baseY), y: move(f.y) } : f)) };
 }

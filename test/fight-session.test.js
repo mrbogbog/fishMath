@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import tuning from '../src/tuning.json' with { type: 'json' };
+import realTuning from '../src/tuning.json' with { type: 'json' };
+const tuning = { ...realTuning, defaults: { ...realTuning.defaults, introSeconds: 0 } };
 import roster from '../src/fish.json' with { type: 'json' };
 import { createGenerator } from '../src/questions.js';
 import { createRng } from '../src/rng.js';
@@ -161,4 +162,27 @@ test('the session tracks the streak: up on right answers, back to zero on a wron
   s = chooseAnswer(s, wrongIndex(s), generator);
   assert.equal(s.stats.streak, 0);
   assert.equal(s.stats.correct, 2);
+});
+
+test('a missed question comes back after 2 or 3 other questions, with the same answer', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    let { generator, session: s } = setup({ seed, relaxed: true });
+    const missed = s.question;
+    s = chooseAnswer(s, wrongIndex(s), generator);
+    assert.equal(s.missed.length, 1);
+    assert.equal(s.question, missed, 'the question stays up after a wrong answer');
+    const asked = [];
+    for (let i = 0; i < 6; i++) {
+      s = chooseAnswer({ ...s, lockouts: [], fight: { ...s.fight, progress: 0.3 } }, s.question.correctIndex, generator);
+      asked.push(s.question);
+    }
+    const again = asked.findIndex((q) => q.text === missed.text && q.answer === missed.answer);
+    assert.ok(again === 2 || again === 3, `seed ${seed}: re-asked after ${again} other questions`);
+    assert.equal(s.missed.length, 0);
+    assert.equal(asked[again].choices[asked[again].correctIndex], missed.answer);
+  }
+});
+
+test('the right answer is shown for two seconds after a wrong answer', () => {
+  assert.equal(realTuning.ui.hintSeconds, 2);
 });

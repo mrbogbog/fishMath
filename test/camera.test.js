@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import scene from '../src/scene.json' with { type: 'json' };
-import { fullView, cameraTarget, easeCamera, viewBoxAttr, playRange, playBounds, viewSize, FIGHT_BOTTOM_PAD } from '../src/camera.js';
+import { fullView, cameraTarget, easeCamera, viewBoxAttr, playRange, playBounds, viewSize, waterDepthExtra, worldBottom, FIGHT_BOTTOM_PAD } from '../src/camera.js';
 
 const inside = (v) => v.x >= -1e-9 && v.y >= -1e-9 && v.x + v.w <= scene.width + 1e-9 && v.y + v.h <= scene.height + 1e-9;
 const aspect = (v) => v.w / v.h;
@@ -65,18 +65,18 @@ test('viewBox text has four numbers', () => {
   assert.match(viewBoxAttr(cameraTarget(scene, { x: 500, y: 300 }, 1.3)), /^-?\d+(\.\d+)? -?\d+(\.\d+)? \d+(\.\d+)? \d+(\.\d+)?$/);
 });
 
-test('a wider window shows more at the sides, a taller one more above; the play area always fits at its height', () => {
+test('a wider window shows more at the sides, a taller one more water below; the play area always fits at its height', () => {
   const wide = fullView(scene, 2.4);
   assert.ok(wide.x < 0 && wide.x + wide.w > scene.width && wide.h === scene.height);
   assert.ok(Math.abs(wide.w / wide.h - 2.4) < 1e-9);
   const tall = fullView(scene, 1.45);
-  assert.ok(tall.y < 0 && tall.y + tall.h === scene.height && tall.w === scene.width);
+  assert.ok(tall.y === 0 && tall.h > scene.height && tall.w === scene.width, 'extra height is below, never sky');
   assert.ok(Math.abs(tall.w / tall.h - 1.45) < 1e-9);
 });
 
 test('a phone in portrait sees a slice of the pond, closer up, that follows the focus', () => {
   const phone = fullView(scene, 0.5, 500);
-  assert.ok(phone.w < scene.width / 2 && phone.h <= 720 && phone.y + phone.h === scene.height);
+  assert.ok(phone.w < scene.width / 2 && phone.h <= 800 && phone.y === 0 && phone.h > scene.height);
   assert.ok(Math.abs(phone.w / phone.h - 0.5) < 1e-9);
   assert.ok(Math.abs(phone.x + phone.w / 2 - 500) < 1e-9, 'centered on the focus');
   assert.equal(fullView(scene, 0.5, -999).x, 0, 'never left of the pond');
@@ -126,4 +126,23 @@ test('a zoomed camera keeps the window shape and stays inside the full view', ()
 test('the play range is the play area unless the game widens it', () => {
   assert.deepEqual(playRange(scene), { min: 0, max: scene.width });
   assert.deepEqual(playRange({ ...scene, playX: { min: -200, max: 1200 } }), { min: -200, max: 1200 });
+});
+
+test('a tall window gets a deeper pond, in steps of 10; a wide one keeps the base depth', () => {
+  assert.equal(waterDepthExtra(scene, 2.4), 0);
+  assert.equal(waterDepthExtra(scene), 0);
+  assert.equal(waterDepthExtra(scene, 1.45) % 10, 0);
+  assert.ok(waterDepthExtra(scene, 1.45) > 0);
+  assert.equal(waterDepthExtra(scene, 0.5), 800 - scene.height);
+  assert.ok(waterDepthExtra(scene, 0.3) <= 800 - scene.height, 'capped');
+});
+
+test('with a deeper floor the whole pond is in view and the fight camera can still look below it', () => {
+  const deep = { ...scene, baseFloorY: scene.floorY, floorY: scene.floorY + 200 };
+  assert.equal(worldBottom(deep), scene.height + 200);
+  assert.equal(worldBottom(scene), scene.height);
+  const v = fullView(deep, 0.5, 500);
+  assert.ok(v.y + v.h <= worldBottom(deep) + 1e-9);
+  const t = cameraTarget(deep, { x: 500, y: deep.floorY }, 1.3, -0.4, 0.5, 450);
+  assert.ok(t.y + t.h > deep.floorY, 'sees below the seabed');
 });

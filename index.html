@@ -8,17 +8,11 @@
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #1b0b3a; color: #ffffff; font: 15px/1.4 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif; }
     body { display: flex; flex-direction: column; align-items: center; }
-    header { width: 100%; box-sizing: border-box; padding: 8px 16px; background: #1b0b3a; display: flex; gap: 8px 18px; flex-wrap: wrap; align-items: center; }
-    header .title { font-weight: 700; }
-    header .spacer { flex: 1; }
-    header fieldset { border: 0; margin: 0; padding: 0; display: flex; gap: 10px; align-items: center; }
-    header legend { display: none; }
     select { font: inherit; padding: 2px 6px; border-radius: 6px; }
     label { cursor: pointer; user-select: none; }
     button { font: inherit; font-weight: 800; padding: 5px 14px; border-radius: 14px; border: 3px solid #ffffff; background: #ff3d81; color: #1b0b3a; cursor: pointer; box-shadow: 0 4px 0 #0d0520; }
     button:active { transform: translateY(3px); box-shadow: 0 1px 0 #0d0520; }
     button:hover { background: #ff6aa0; }
-    #status { width: 100%; box-sizing: border-box; padding: 6px 16px; background: #2d1463; min-height: 22px; }
 
     /* The stage is the game area; everything inside is sized in container units so it scales with the scene. */
     #stage { position: relative; flex: 1 1 0; min-height: 0; width: 100%; container-type: size; overflow: hidden; user-select: none; -webkit-user-select: none; }
@@ -115,19 +109,12 @@
     #confetti i { position: absolute; width: 1.4cqw; height: 1.4cqw; border-radius: 30%; animation: burst 1.6s ease-out forwards; }
     @keyframes burst { from { transform: translate(0, 0) rotate(0deg); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; } }
 
-    #overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(27, 11, 58, 0.7); }
-    #overlay.show { display: flex; }
-    #overlay .box { background: #2d1463; padding: 24px 32px; border-radius: 16px; text-align: center; }
-    #overlay h2 { margin: 0 0 6px; }
 
-    /* Header buttons */
-    header button { padding: 4px 12px; }
     .badge { display: inline-block; min-width: 1.2em; padding: 0 5px; border-radius: 10px; background: #ffe14d; color: #1b0b3a; font-weight: 800; font-size: 12px; text-align: center; }
     .badge[hidden] { display: none; }
     button.secondary { background: #2d1463; border: 3px solid #d7c6ff; color: #d7c6ff; box-shadow: 0 4px 0 #0d0520; }
     button.secondary:hover { background: #3a1a7c; }
     button.big { font-size: 20px; padding: 12px 28px; border-radius: 14px; }
-    #overlay .row { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
 
     /* Full-page screens: main menu, settings, collection, break reminder */
     .screen { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(27, 11, 58, 0.85); overflow: auto; padding: 16px; box-sizing: border-box; }
@@ -162,7 +149,7 @@
     .coll-badge { position: absolute; top: 4px; right: 4px; background: #ffe14d; color: #1b0b3a; font-weight: 800; font-size: 11px; padding: 1px 7px; border-radius: 10px; z-index: 1; }
 
     /* Arcade Pop headings */
-    header .title, .card h1, .card h2, #overlay h2, #bannerTitle { font-family: 'Arial Black', Impact, sans-serif; font-style: italic; text-transform: uppercase; }
+    .card h1, .card h2, #bannerTitle { font-family: 'Arial Black', Impact, sans-serif; font-style: italic; text-transform: uppercase; }
     .card { border-width: 4px; box-shadow: 0 8px 0 #0d0520; }
     #banner { border-width: 4px; }
     fieldset.group { border-width: 2px; }
@@ -179,13 +166,38 @@
       #tubeFish svg, #meterFill i { animation: none; }
     }
 
+
+    /* Whole window is the pond: a corner menu button, a caught counter, a hint pill, and a side drawer. */
+    #stage > .float { position: absolute; z-index: 6; }
+    #chip { left: max(10px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); display: flex; gap: 6px; align-items: center; min-height: 36px; padding: 2px 12px; background: #2d1463; border: 3px solid #ffffff; border-radius: 14px; box-shadow: 0 3px 0 #0d0520; font-weight: 800; font-size: 15px; max-width: calc(100% - 90px); }
+    #chip b { color: #ffe14d; }
+    #hintPill { left: 50%; width: max-content; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: calc(100% - 24px); padding: 4px 16px; background: rgba(27, 11, 58, 0.88); border: 3px solid #ffffff; border-radius: 16px; font-weight: 800; font-size: 15px; text-align: center; pointer-events: none; }
+    #hintPill:empty { display: none; }
+    #stage > #btnMenu { right: max(10px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); z-index: 9; width: 48px; height: 48px; min-height: 48px; padding: 0; border-radius: 16px; border: 4px solid #ffffff; display: grid; place-items: center; }
+    #btnMenu svg { width: 26px; height: 26px; }
+    #btnMenu .x, #btnMenu[aria-expanded="true"] .bars { display: none; }
+    #btnMenu[aria-expanded="true"] .x { display: block; }
+    #btnMenu .dot { position: absolute; right: -6px; bottom: -6px; }
+    body.fighting .float { display: none; }
+    #dim { position: absolute; inset: 0; z-index: 7; background: rgba(27, 11, 58, 0.55); }
+    #dim[hidden] { display: none; }
+    #drawer { position: absolute; top: 0; right: 0; bottom: 0; z-index: 8; width: min(320px, 72%); background: #2d1463; border-left: 4px solid #ffffff; padding: 74px 14px 14px; padding-right: max(14px, env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 10px; overflow-y: auto; transform: translateX(105%); visibility: hidden; transition: transform 0.3s cubic-bezier(.2, 1, .3, 1), visibility 0s 0.3s; }
+    #drawer.open { transform: none; visibility: visible; transition: transform 0.3s cubic-bezier(.2, 1, .3, 1); }
+    #drawer h2 { margin: 0 0 4px; font-size: 20px; color: #ffe14d; font-family: 'Arial Black', Impact, sans-serif; font-style: italic; text-transform: uppercase; }
+    #drawer .mi { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 12px; border-radius: 14px; border: 3px solid #ffffff; background: #1b0b3a; color: #ffffff; font-size: 17px; text-align: left; }
+    #drawer .mi:hover { background: #3a1a7c; }
+    #drawer .mi.play { background: #ff3d81; color: #1b0b3a; margin-bottom: 6px; }
+    #drawer .mi svg { width: 28px; height: 28px; flex: none; }
+    #drawer .state { margin-left: auto; font-size: 13px; padding: 1px 8px; border-radius: 10px; background: #1b0b3a; color: #2ee6c5; border: 2px solid #2ee6c5; }
+    #drawer .mi.off .state { color: #d7c6ff; border-color: #d7c6ff; }
+    #drawer label.debug { color: #d7c6ff; }
+    @media (prefers-reduced-motion: reduce) { #drawer, #drawer.open { transition: none; } }
+
     /* Touch and phones */
     html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
     button, select, label, input { touch-action: manipulation; }
     button { min-height: 44px; }
     #stage { -webkit-touch-callout: none; }
-    header { padding-top: max(8px, env(safe-area-inset-top)); padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
-    #status { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
     #panel { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
     .screen { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
     input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; flex: none; accent-color: #ff3d81; }
@@ -200,12 +212,6 @@
       #banner { top: 38%; }
     }
     @media (max-width: 640px) {
-      header { gap: 6px 8px; }
-      header .title { display: none; }
-      header button { padding: 4px 12px; }
-      #caught { flex: 1; min-width: 0; text-align: right; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      header .spacer { display: none; }
-      #status { font-size: 14px; }
       .card { padding: 16px; border-radius: 16px; }
       .card h1 { font-size: 28px; }
       .coll-grid { grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); max-height: 54vh; }
@@ -213,26 +219,34 @@
       .inline-opts { gap: 4px 14px; }
     }
     @media (max-height: 520px) and (orientation: landscape) {
-      header { padding-top: max(4px, env(safe-area-inset-top)); padding-bottom: 4px; flex-wrap: nowrap; }
-      header .title, header .spacer { display: none; }
-      #caught { flex: 1; min-width: 0; text-align: right; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      #status { padding-top: 2px; padding-bottom: 2px; min-height: 0; font-size: 13px; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <span class="title">Fishing Math Game</span>
-    <button type="button" id="btnMenu">Menu</button>
-    <button type="button" id="btnCollection">Collection <span id="newBadge" class="badge" hidden>0</span></button>
-    <button type="button" id="btnSettings">Settings</button>
-    <label id="debugRow" hidden><input type="checkbox" id="hitboxes"> Hitboxes</label>
-    <span class="spacer"></span>
-    <span id="caught">This round: nothing yet</span>
-  </header>
-  <div id="status"><span id="statusText"></span></div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <symbol id="i-bars" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" fill="none"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" fill="none"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor" stroke="#1b2a35" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-fish" viewBox="0 0 24 24"><path d="M2 12c4-6 11-7 15-2l5-4v12l-5-4c-4 5-11 4-15-2z" fill="#2ee6c5" stroke="#1b2a35" stroke-width="1.6" stroke-linejoin="round"/><circle cx="7" cy="11" r="1.5" fill="#1b2a35"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 17h16"/></g><circle cx="9" cy="7" r="3.2" fill="#ffe14d" stroke="#1b2a35" stroke-width="1.6"/><circle cx="15" cy="17" r="3.2" fill="#ffe14d" stroke="#1b2a35" stroke-width="1.6"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="#ffe14d" stroke="#1b2a35" stroke-width="1.6" stroke-linejoin="round"/><path d="M15.5 8.5c2 2 2 5 0 7M18.5 6c3.5 3.5 3.5 8.5 0 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></symbol>
+    <symbol id="i-hint" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#ffe14d" stroke="#1b2a35" stroke-width="1.6"/><path d="M9.2 9.3c0-3.2 5.6-3.2 5.6 0 0 2.2-2.8 2.2-2.8 4.4M12 16.6v.6" stroke="#1b2a35" stroke-width="2.4" stroke-linecap="round" fill="none"/></symbol>
+  </defs></svg>
   <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
   <div id="stage">
+    <div id="chip" class="float" aria-live="polite"><svg width="20" height="20" aria-hidden="true"><use href="#i-fish"/></svg><span id="caught">Caught <b>0</b></span></div>
+    <div id="hintPill" class="float" role="status"><span id="statusText"></span></div>
+    <button type="button" id="btnMenu" class="float" aria-label="Menu" aria-expanded="false" aria-controls="drawer"><svg class="bars" aria-hidden="true"><use href="#i-bars"/></svg><svg class="x" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <div id="dim" hidden></div>
+    <nav id="drawer" aria-label="Menu">
+      <h2>Menu</h2>
+      <button type="button" class="mi play" id="drawerPlay"><svg aria-hidden="true"><use href="#i-play"/></svg><span>Play on</span></button>
+      <button type="button" class="mi" id="btnCollection"><svg aria-hidden="true"><use href="#i-fish"/></svg><span>Collection</span> <span id="newBadge" class="badge" hidden>0</span></button>
+      <button type="button" class="mi" id="btnSettings"><svg aria-hidden="true"><use href="#i-sliders"/></svg><span>Settings</span></button>
+      <button type="button" class="mi" id="drawerSound" aria-pressed="true"><svg aria-hidden="true"><use href="#i-sound"/></svg><span>Sound</span><span class="state" id="soundState">On</span></button>
+      <button type="button" class="mi" id="drawerHints"><svg aria-hidden="true"><use href="#i-hint"/></svg><span>Hints</span></button>
+      <label id="debugRow" class="debug" hidden><input type="checkbox" id="hitboxes"> Hitboxes</label>
+    </nav>
     <svg id="scene" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" aria-label="Fishing pond">
       <g id="background"></g>
       <g id="fishLayer"></g>
@@ -266,7 +280,6 @@
     <div id="banner" hidden><div id="bannerTitle"></div><div id="bannerSub"></div></div>
     </div>
 
-    <div id="overlay"><div class="box"><h2>The pond is empty!</h2><p id="overlaySummary"></p><div class="row"><button id="newPond" type="button">New pond</button><button id="overlayCollection" type="button" class="secondary">Collection</button></div></div></div>
   </div>
 
   <section class="screen" role="dialog" aria-modal="true" id="screen-menu" aria-labelledby="menuTitle">
@@ -308,7 +321,7 @@
         <label class="opt"><input type="checkbox" id="setAssist"> Steering help <small>(bigger hook, and fish swim toward it)</small></label>
       </fieldset>
       <fieldset class="group"><legend>Display</legend>
-        <label class="opt">Fish size <input type="range" id="setFishScale" min="40" max="120" step="5" aria-label="Fish size"> <small id="fishScaleText"></small></label>
+        <label class="opt">Fish size <input type="range" id="setFishScale" min="40" max="500" step="5" aria-label="Fish size"> <small id="fishScaleText"></small></label>
         <p class="note">Makes the fish bigger or smaller on screen. The game resizes to fit your window automatically.</p>
       </fieldset>
       <fieldset class="group"><legend>Sound and reading</legend>

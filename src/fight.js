@@ -12,6 +12,7 @@
  * @property {number} drainPerSecond
  * @property {number} graceSeconds
  * @property {number} wrongPenalty
+ * @property {number} [introSeconds]  Extra time before the first question starts draining.
  * @property {number} lockoutSeconds  Used by the UI to disable a wrong button; not tracked in state.
  *
  * @typedef {Object} FightState
@@ -39,6 +40,7 @@ export function resolveParams(fish, tuning, { relaxed = false } = {}) {
     graceSeconds: sizeClass.graceSeconds,
     wrongPenalty: d.wrongPenalty,
     lockoutSeconds: d.lockoutSeconds,
+    introSeconds: d.introSeconds ?? 0,
     ...fish.fight,
   };
   if (relaxed) params.drainPerSecond = 0;
@@ -47,7 +49,7 @@ export function resolveParams(fish, tuning, { relaxed = false } = {}) {
 
 /** @param {FightParams} params @returns {FightState} */
 export function createFight(params) {
-  return resolve({ progress: params.startProgress, status: 'fighting', sinceQuestion: 0 });
+  return resolve({ progress: params.startProgress, status: 'fighting', sinceQuestion: -(params.introSeconds ?? 0) });
 }
 
 /**

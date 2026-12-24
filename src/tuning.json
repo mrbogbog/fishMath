@@ -4,7 +4,8 @@
     "pullPerCorrect": 0.25,
     "drainPerSecond": 0.03,
     "wrongPenalty": 0.05,
-    "lockoutSeconds": 1.0
+    "lockoutSeconds": 1.0,
+    "introSeconds": 5
   },
   "sizeClasses": {
     "small": { "pullMult": 1.0, "drainMult": 1.0, "graceSeconds": 6 },
@@ -12,7 +13,7 @@
     "large": { "pullMult": 0.7, "drainMult": 1.25, "graceSeconds": 4 }
   },
   "ui": {
-    "hintSeconds": 1.5,
+    "hintSeconds": 2.0,
     "flashSeconds": 0.7,
     "resultSeconds": 2.6
   }
