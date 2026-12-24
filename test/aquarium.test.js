@@ -66,7 +66,7 @@ test('choosing fish: only caught species, never more than the slots', () => {
 test('tank items: starters are free, the rest unlock with stars, and none of the defaults need stars', () => {
   for (const slot of TANK_SLOTS) {
     const list = TANK_ITEMS[slot.id];
-    assert.ok(list.length >= 10, `${slot.id} has plenty of items`);
+    assert.ok(list.length >= 8, `${slot.id} has plenty of items`);
     assert.equal(new Set(list.map((i) => i.id)).size, list.length, `${slot.id} ids are unique`);
     const stars = list.map((i) => i.stars);
     assert.deepEqual(stars, [...stars].sort((a, b) => a - b), `${slot.id} gets fancier as stars rise`);
@@ -265,4 +265,25 @@ test('a player keeps their own tank', () => {
   const saved = sanitizeProfile({ ...p, tank: { ...defaultTank(), fish: { minnow: 2 }, touched: true } }, 2, ids);
   assert.equal(saved.tank.fish.minnow, 2);
   assert.deepEqual(sanitizeProfile({}, 1, ids).tank, defaultTank());
+});
+
+test('tank frames: black glass is the free default, and four exotic ones wait at high star levels', async () => {
+  const { FRAMES, frameLayout, frameSvg } = await import('../src/tank-frames.js');
+  assert.equal(defaultTank().items.frame, 'bezel');
+  assert.equal(FRAMES[0].id, 'bezel');
+  assert.equal(FRAMES[0].stars, 0);
+  assert.equal(FRAMES.length, 8);
+  const exotic = ['coral', 'pirate', 'steampunk', 'atlantis'];
+  for (const id of exotic) assert.ok(FRAMES.find((f) => f.id === id).stars >= 12, `${id} is a high star level`);
+  assert.ok(['smoked', 'hood', 'neon'].every((id) => FRAMES.find((f) => f.id === id).stars < 12));
+  for (const f of FRAMES) {
+    const lay = frameLayout(f.id);
+    assert.ok(Math.abs(lay.width / 100 * lay.W - 400) < 1e-6 && Math.abs(lay.height / 100 * lay.H - 250) < 1e-6, `${f.id} leaves a 400 x 250 window`);
+    const svg = frameSvg(f.id, { water: true });
+    assert.ok(svg.startsWith('<svg') && !/NaN|undefined/.test(svg), f.id);
+  }
+  const t = equipTank(defaultTank(), 'frame', 'pirate', 5);
+  assert.equal(t.items.frame, 'bezel', 'locked');
+  assert.equal(equipTank(defaultTank(), 'frame', 'pirate', 16).items.frame, 'pirate');
+  assert.equal(equipTank(defaultTank(), 'frame', null, 99).items.frame, 'bezel', 'a frame cannot be removed');
 });

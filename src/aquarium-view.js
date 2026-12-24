@@ -6,6 +6,7 @@ import { fishStyledSvg, light, dark } from './art.js';
 import { collectionHtml } from './collection-view.js';
 import { collectionEntries } from './collection.js';
 import { TANK_SLOTS } from './tank-items.js';
+import { frameSvg } from './tank-frames.js';
 import { TANK_W, TANK_H, FLOOR_Y, tankItems, findTankItem, fishInTank } from './aquarium.js';
 
 const n = (v) => Math.round(v * 100) / 100;
@@ -97,6 +98,7 @@ export function tankSceneSvg(items) {
 export function tankItemSvg(slot, id) {
   const item = findTankItem(slot, id);
   if (!item) return '';
+  if (slot === 'frame') return frameSvg(id, { water: true, uid: `tile-${id}` });
   if (slot === 'sand') return `<svg viewBox="100 ${FLOOR_Y + 2} 100 75" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${escapeHtml(item.name)}">${sandSvg(item, { rows: 6, gap: 11 })}</svg>`;
   const bubbles = slot === 'bubbler' ? `<g opacity=".9">${[[6, -66, 3], [12, -80, 2.4], [4, -94, 3.4]].map(([dx, dy, r]) => `<circle cx="${item.mouth.x + dx - 6}" cy="${item.mouth.y + dy + 40}" r="${r}" fill="${item.bubbles[0]}" fill-opacity=".6" stroke="#fff" stroke-width="1"/>`).join('')}</g>` : '';
   return `<svg viewBox="-60 -110 120 116" role="img" aria-label="${escapeHtml(item.name)}">`
@@ -107,12 +109,13 @@ const ico = (id) => `<svg aria-hidden="true" width="20" height="20"><use href="#
 
 /** The fixed frame of the screen: the tank fills it, with a few buttons over the corners and an edit sheet that slides up. */
 export function aquariumShellHtml() {
-  return '<div class="tank" id="tank" tabindex="0" role="group" aria-label="Your fish tank. Click it to drop fish food.">'
-    + '<div id="tankScene"></div><div id="tankFish"></div></div>'
+  return '<div class="tank-frame" id="tankFrame"><div class="tank" id="tank" tabindex="0" role="group" aria-label="Your fish tank. Click it to drop fish food.">'
+    + '<div id="tankScene"></div><div id="tankFish"></div></div><div class="frame-art" id="frameArt" aria-hidden="true"></div>'
+    + `<p class="aq-hint"><span class="arrows" aria-hidden="true">\u25bc \u25bc \u25bc</span> <span>Click the tank to drop fish food! (Sometimes it is coffee.)</span> <span class="arrows" aria-hidden="true">\u25bc \u25bc \u25bc</span></p>`
+    + '</div>'
     + '<div class="aq-hud"><button type="button" class="aq-pill" id="aqPill" aria-controls="aqSheet" aria-label="Fish in the tank. Open the tank editor"></button>'
     + `<div class="aq-btns"><button type="button" id="aqEdit" aria-expanded="false" aria-controls="aqSheet">${ico('i-castle')}<span>Edit tank</span></button>`
     + `<button type="button" class="secondary" id="aquariumDone"><svg aria-hidden="true" width="20" height="20"><use href="#i-rod"/></svg><span>Back to fishing</span></button></div></div>`
-    + `<p class="aq-hint"><span class="arrows" aria-hidden="true">\u25bc \u25bc \u25bc</span> <span>Click the tank to drop fish food! (Sometimes it is coffee.)</span> <span class="arrows" aria-hidden="true">\u25bc \u25bc \u25bc</span></p>`
     + '<div class="aq-sheet" id="aqSheet" role="region" aria-label="Edit your tank" hidden>'
     + '<div class="aq-sheet-head"><div id="aqSlots"></div>'
     + `<button type="button" id="aqSheetClose">${ico('i-check')}<span>Done</span></button></div>`
@@ -137,7 +140,7 @@ export function slotsHtml({ used, progress }) {
     + `<p class="note">${text}</p></div>`;
 }
 
-const TAB_ICONS = { fish: 'i-fish', decor: 'i-anchor', plants: 'i-leaf', bubbler: 'i-bubbles', sand: 'i-rocks', collection: 'i-book' };
+const TAB_ICONS = { fish: 'i-fish', decor: 'i-anchor', plants: 'i-leaf', bubbler: 'i-bubbles', sand: 'i-rocks', frame: 'i-frame', collection: 'i-book' };
 export function aquariumTabsHtml(tab) {
   const tabs = [{ id: 'fish', label: 'Fish' }, ...TANK_SLOTS.map((s) => ({ id: s.id, label: s.label })), { id: 'collection', label: 'Collection' }];
   return tabs.map((t) => `<button type="button" role="tab" class="tab" data-tab="${t.id}" aria-selected="${t.id === tab}" ${t.id === tab ? '' : 'tabindex="-1"'}>${ico(TAB_ICONS[t.id])}<span>${t.label}</span></button>`).join('');

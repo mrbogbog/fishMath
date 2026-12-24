@@ -140,7 +140,10 @@
     /* Aquarium: a full-screen change. The tank fills the window; edit options live in a sheet. */
     .aq-screen { padding: 0; align-items: stretch; background: #0d0520; overflow: hidden; }
     .aq-full { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
-    .tank { position: relative; aspect-ratio: 8 / 5; width: min(100vw, 160vh); max-height: 100%; overflow: hidden; background: #2b7bff; border-radius: 0; cursor: pointer; touch-action: manipulation; }
+    .tank-frame { --fw: 440; --fh: 290; position: relative; aspect-ratio: var(--fw) / var(--fh); width: min(100vw, calc(100vh * var(--fw) / var(--fh))); max-height: 100%; }
+    .tank { position: absolute; left: 4.5%; top: 6.9%; width: 90.9%; height: 86.2%; overflow: hidden; background: #2b7bff; cursor: pointer; touch-action: manipulation; }
+    .frame-art { position: absolute; inset: 0; pointer-events: none; }
+    .frame-art svg { display: block; width: 100%; height: 100%; }
     .tank:focus-visible { outline: 4px solid #ffe14d; outline-offset: -4px; }
     #tankScene, #tankScene svg { position: absolute; inset: 0; display: block; }
     #tankFish { position: absolute; inset: 0; pointer-events: none; }
@@ -156,7 +159,7 @@
     .aq-pill b { color: #ffe14d; }
     .aq-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
     .aq-btns button, .aq-sheet-head button { display: flex; align-items: center; gap: 8px; }
-    .aq-hint { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); margin: 0; padding: 6px 16px; display: flex; align-items: center; gap: 10px; background: #2d1463; color: #ffffff; border: 3px solid #ffffff; border-radius: 18px; box-shadow: 0 4px 0 #0d0520; font-size: 15px; font-weight: 800; pointer-events: none; white-space: nowrap; }
+    .aq-hint { position: absolute; left: 50%; top: calc(var(--wt, 7) * 1% + 8px); transform: translateX(-50%); margin: 0; padding: 6px 16px; display: flex; align-items: center; gap: 10px; background: #2d1463; color: #ffffff; border: 3px solid #ffffff; border-radius: 18px; box-shadow: 0 4px 0 #0d0520; font-size: 15px; font-weight: 800; pointer-events: none; white-space: nowrap; }
     .aq-hint .arrows { color: #ffe14d; font-size: 13px; letter-spacing: 2px; animation: nudge 1s ease-in-out infinite; }
     @keyframes nudge { 50% { transform: translateY(4px); } }
     @media (prefers-reduced-motion: reduce) { .aq-hint .arrows { animation: none; } }
@@ -183,8 +186,8 @@
     .ct-btn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
     .ct-num { min-width: 1.6em; font-size: 22px; font-weight: 900; color: #ffe14d; }
     .unlock-art.water svg { background: transparent; }
-    @media (max-width: 760px) { .aq-hint { top: 70px; white-space: normal; max-width: 90vw; font-size: 13px; } .aq-hint .arrows { display: none; } }
-    @media (max-height: 520px) { .aq-btns span { display: none; } .aq-hint { top: 56px; } .aq-sheet { max-height: 70vh; } }
+    @media (max-width: 760px) { .aq-hint { white-space: normal; max-width: 90vw; font-size: 13px; } .aq-hint .arrows { display: none; } }
+    @media (max-height: 520px) { .aq-btns span { display: none; } .aq-hint { font-size: 12px; padding: 3px 12px; } .aq-sheet { max-height: 70vh; } }
 
     /* Collection */
     .coll-summary { margin: 0 0 12px; color: #d7c6ff; }
@@ -395,6 +398,7 @@
     <symbol id="i-bubbles" viewBox="0 0 24 24"><circle cx="9" cy="16" r="5.5" fill="#bfeeff" stroke="#1b2a35" stroke-width="1.7"/><circle cx="17.5" cy="8.5" r="3.6" fill="#bfeeff" stroke="#1b2a35" stroke-width="1.7"/><circle cx="8" cy="4.5" r="2" fill="#bfeeff" stroke="#1b2a35" stroke-width="1.5"/><path d="M6.5 14.5a3 3 0 0 1 2-1.6" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/></symbol>
     <symbol id="i-rocks" viewBox="0 0 24 24"><ellipse cx="8" cy="16" rx="6.5" ry="4.6" fill="#e8cf9a" stroke="#1b2a35" stroke-width="1.7"/><ellipse cx="17" cy="17" rx="5.2" ry="4" fill="#c7b8ff" stroke="#1b2a35" stroke-width="1.7"/><ellipse cx="13" cy="9.5" rx="5.5" ry="4" fill="#ff9fc8" stroke="#1b2a35" stroke-width="1.7"/></symbol>
     <symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5.5C6.5 4 9.5 4.4 12 6.5c2.5-2.1 5.5-2.5 9-1v13c-3.5-1.5-6.5-1.1-9 1-2.5-2.1-5.5-2.5-9-1z" fill="#ffffff" stroke="#1b2a35" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 6.5v13" stroke="#1b2a35" stroke-width="1.6"/><path d="M5.5 9c2-.6 3.5-.4 4.5.5M5.5 12.5c2-.6 3.5-.4 4.5.5" stroke="#2b7bff" stroke-width="1.4" stroke-linecap="round" fill="none"/></symbol>
+    <symbol id="i-frame" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="3.5" fill="#1b2a35" stroke="#c7b8ff" stroke-width="1.6"/><rect x="6" y="7.5" width="12" height="9" rx="1.5" fill="#3ee0ff" stroke="#05050c" stroke-width="1.4"/><path d="M8 13c2-3 4-3 6 0" fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round"/></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.2 6.7.8-5 4.6 1.4 6.7L12 17.4l-6 3.4 1.4-6.7-5-4.6 6.7-.8z" fill="#ffe14d" stroke="#1b2a35" stroke-width="1.8" stroke-linejoin="round"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#2ee6c5" stroke="#1b2a35" stroke-width="1.8"/><path d="M7 12.5l3.4 3.4L17 9" fill="none" stroke="#1b2a35" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-bars" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" fill="none"/></symbol>

@@ -14,6 +14,7 @@ const FINGER_LIFT_PX = 70;
 import { sanitizeSettings, generatorSettings, shouldSuggestBreak, LEVELS } from './settings.js';
 import { recordCatch, markAllSeen, emptyCollection } from './collection.js';
 import { aquariumShellHtml, slotsHtml, pillHtml, aquariumTabsHtml, aquariumPanelHtml, tankSceneSvg, tankItemSvg } from './aquarium-view.js';
+import { frameLayout, frameSvg } from './tank-frames.js';
 import { TANK_W, fitTank, setFishCount, equipTank, tankSlots, slotProgress, fishInTank, tankUnlocked, createTankFish, stepTank, stepFood, dropFood, pickFoodKind, tankFishBox, TANK_PX_PER_UNIT } from './aquarium.js';
 import { createStore } from './storage.js';
 import { addPlayTime, recordAnswer, sanitizeName, defaultName, emptyStats, parentChallenge, updateProfile, defaultProfile } from './profiles.js';
@@ -449,10 +450,21 @@ function syncTankFish() {
     }
   }
 }
+/** Put the chosen glass frame around the tank (the water sits in a window inside it). */
+function applyFrame() {
+  const lay = frameLayout(tank.items.frame);
+  const box = $('tankFrame');
+  box.style.setProperty('--fw', lay.W);
+  box.style.setProperty('--fh', lay.H);
+  box.style.setProperty('--wt', lay.top);
+  Object.assign($('tank').style, { left: `${lay.left}%`, top: `${lay.top}%`, width: `${lay.width}%`, height: `${lay.height}%` });
+  $('frameArt').innerHTML = frameSvg(lay.id, { uid: 'main' });
+}
 function renderAquarium() {
   tank = fitTank(tank, tankRules());
   $('aquariumBody').innerHTML = aquariumShellHtml();
   $('tankScene').innerHTML = tankSceneSvg(tank.items);
+  applyFrame();
   if (reduceMotion()) $('tankScene').querySelector('svg')?.pauseAnimations?.();
   tankEls.clear();
   foodEls.clear();
@@ -554,6 +566,7 @@ $('aquariumBody').addEventListener('click', (e) => {
     tank = equipTank(tank, tile.dataset.tankSlot, tile.dataset.item || null, unlockLevel());
     persist();
     $('tankScene').innerHTML = tankSceneSvg(tank.items);
+    applyFrame();
     audio.play('click');
     renderAqPanel(`.tile[data-tank-slot="${tile.dataset.tankSlot}"][data-item="${tile.dataset.item}"]`);
   } else if (tankEl) {

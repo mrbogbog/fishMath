@@ -1,4 +1,4 @@
-// The fish tank cosmetics: sand, bubblers, decorations and plants.
+// The fish tank cosmetics: sand, bubblers, decorations, plants and frames (frames are in tank-frames.js).
 //
 // HOW TO ADD ONE: append an object to the right list below.
 //   decor / plants / bubblers: { id: 'my-thing', name: 'My Thing', draw: () => '<svg markup>' }
@@ -12,6 +12,7 @@
 // about 40 to 80 units tall. The tank places and scales them. Outlines use the same dark ink as the rest of the art.
 
 import { STAR_CURVE } from './cosmetic-items.js';
+import { FRAMES } from './tank-frames.js';
 
 const n = (v) => Math.round(v * 100) / 100;
 const INK = '#1b2a35';
@@ -155,6 +156,7 @@ export const TANK_SLOTS = [
   { id: 'plants', label: 'Plants', optional: true },
   { id: 'bubbler', label: 'Bubbler', optional: false },
   { id: 'sand', label: 'Sand', optional: false },
+  { id: 'frame', label: 'Frames', optional: false },
 ];
 
 export const TANK_ITEMS = {
@@ -162,6 +164,7 @@ export const TANK_ITEMS = {
   plants: withStars(PLANTS, 0, 1),
   bubbler: withStars(BUBBLERS, 1, 2),
   sand: withStars(SAND, 1, 3),
+  frame: FRAMES, // drawn by tank-frames.js: the glass border around the water
 };
 
-export const DEFAULT_TANK_ITEMS = { decor: null, plants: null, bubbler: 'air-stone', sand: 'plain' };
+export const DEFAULT_TANK_ITEMS = { decor: null, plants: null, bubbler: 'air-stone', sand: 'plain', frame: 'bezel' };

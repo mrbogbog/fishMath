@@ -1,6 +1,6 @@
 {
   "name": "fish-game",
-  "version": "0.10.2",
+  "version": "0.10.3",
   "private": true,
   "type": "module",
   "description": "Fishing math game for kids. See overview.md for the spec.",
