@@ -27,7 +27,7 @@ export const PAGES = [
     title: 'Stars and Dress up',
     body: [
       'Every fish gives experience: 1 for a small fish, 2 for a medium one and 3 for a large one. Fill the bar next to your stars to level up.',
-      'Each new star unlocks hats, hair, coats, boots and rods. Tap your angler, or open the menu and choose Dress up. Try "Surprise me!"',
+      'Each new star unlocks hats, hair, coats, boots and rods. Tap your angler, or open the menu and choose Dress up. Try the dice for a surprise outfit!',
       'Caught fish can live in your Aquarium. Every three stars adds a fish slot and unlocks tank decorations. Click the tank to feed them!',
     ],
   },

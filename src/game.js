@@ -23,7 +23,9 @@ import { howToHtml, PAGES } from './howto.js';
 import { experienceFromCollection, starProgress, EVERYTHING, fitLook, equip, setColor, newlyUnlocked, randomOutfit } from './cosmetics.js';
 import { customizeHtml, itemPreviewSvg } from './customize-view.js';
 import { createAudio } from './audio.js';
-import { createSpeaker, fullQuestionSpeech } from './speech.js';
+import { createSpeaker, questionSpeechPlan } from './speech.js';
+import { anglerPicture } from './angler.js';
+import { GRADES, findGrade, gradeSettings } from './grades.js';
 import { createRng } from './rng.js';
 import presets from './presets.js';
 
@@ -57,13 +59,15 @@ let settings = startProfile.settings;
 
 // Fish size: scene.pxPerUnit is shared with the world, so changing it resizes every fish at once.
 const BASE_PX_PER_UNIT = scene.pxPerUnit;
-const pictureCache = new Map(); // drawn fish pictures by species, direction and wag frame
+const pictureCache = new Map(); // species, direction and wag frame -> id of its picture in <defs> (each is drawn only once)
+let pictureSeq = 0;
 const fishEls = new Map(); // uid -> { g, key }
 function applyFishScale() {
   const px = BASE_PX_PER_UNIT * settings.fishScale;
   if (scene.pxPerUnit === px) return;
   scene.pxPerUnit = px;
   pictureCache.clear();
+  $('pictureDefs').innerHTML = '';
   for (const entry of fishEls.values()) entry.key = ''; // redraw at the new size
 }
 applyFishScale();
@@ -79,6 +83,7 @@ const unlockLevel = () => (settings.unlockAll ? EVERYTHING : currentStars()); //
 let look = fitLook(startProfile.look, unlockLevel());
 let seenStars = startProfile.seenStars; // stars when the dress-up screen was last closed, to flag new items
 const tankRules = () => ({ collection, stars: unlockLevel(), slots: tankSlots(unlockLevel()) });
+let grade = startProfile.grade; // the player's school grade (0 = kindergarten) or null
 let tank = fitTank(startProfile.tank, tankRules()); // the aquarium: which fish swim in it and how it looks
 const drawAngler = () => {
   $('angler').innerHTML = anglerSvg(scene, look);
@@ -88,7 +93,7 @@ drawAngler();
 let unsavedSeconds = 0; // play time since the last save
 function persist() {
   unsavedSeconds = 0;
-  state = updateProfile({ ...state, activeId }, activeId, { name: profileName, settings, collection, stats, look, seenStars, tank });
+  state = updateProfile({ ...state, activeId }, activeId, { name: profileName, settings, collection, stats, look, seenStars, tank, grade });
   store.save(state);
 }
 
@@ -102,6 +107,7 @@ const speaker = createSpeaker({
   synth: 'speechSynthesis' in window ? window.speechSynthesis : null,
   makeUtterance: (text) => new SpeechSynthesisUtterance(text),
 });
+speaker.setVoice(settings.voice);
 const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 const reduceMotion = () => motionQuery.matches;
 
@@ -187,14 +193,15 @@ function closeScreen() {
 }
 // --- Players ---
 const HOLD_DELETE_MS = 1500; // how long to hold the delete button
-function renderProfiles(editId = null) {
+/** Which player is being renamed (editId) or having their grade chosen (gradeId); null for neither. */
+function renderProfiles(editId = null, gradeId = null) {
   const list = $('profileList');
   list.innerHTML = '';
   for (const p of state.profiles) {
-    const live = p.id === activeId ? { ...p, name: profileName, collection } : p;
+    const live = p.id === activeId ? { ...p, name: profileName, collection, look, grade } : p;
     const fish = Object.keys(live.collection.counts).length;
-    const row = document.createElement('div');
-    row.className = 'prow';
+    const col = document.createElement('div');
+    col.className = 'prow';
     if (p.id === editId) {
       const input = document.createElement('input');
       input.type = 'text';
@@ -217,10 +224,39 @@ function renderProfiles(editId = null) {
         if (e.key === 'Enter') { e.preventDefault(); commit(); }
         else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel.click(); }
       });
-      row.append(input, save, cancel);
-      list.append(row);
+      col.append(input, save, cancel);
+      list.append(col);
       input.focus();
       input.select();
+      continue;
+    }
+    if (p.id === gradeId) {
+      const box = document.createElement('div');
+      box.className = 'gradepick';
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', `Grade for ${live.name}`);
+      box.innerHTML = `<div class="gp-title">Grade for ${live.name.replace(/[<>&]/g, '')}</div>`;
+      for (const g of GRADES) {
+        const gb = document.createElement('button');
+        gb.type = 'button';
+        gb.className = `gp${live.grade === g.id ? ' on' : ''}`;
+        gb.textContent = g.short;
+        gb.setAttribute('aria-label', g.label);
+        gb.setAttribute('aria-pressed', String(live.grade === g.id));
+        gb.title = g.label;
+        gb.addEventListener('click', () => { setPlayerGrade(p.id, g.id); renderProfiles(); focusProfile(p.id, '.scholar'); });
+        box.append(gb);
+      }
+      const done = document.createElement('button');
+      done.type = 'button';
+      done.className = 'gp-cancel secondary';
+      done.textContent = 'Cancel';
+      done.addEventListener('click', () => { renderProfiles(); focusProfile(p.id, '.scholar'); });
+      box.append(done);
+      box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done.click(); } });
+      col.append(box);
+      list.append(col);
+      box.querySelector('.gp.on, .gp')?.focus();
       continue;
     }
     const b = document.createElement('button');
@@ -229,35 +265,60 @@ function renderProfiles(editId = null) {
     b.dataset.id = String(p.id);
     b.setAttribute('role', 'radio');
     b.setAttribute('aria-checked', String(p.id === activeId));
-    const name = document.createElement('span');
-    name.className = 'pname';
-    name.textContent = live.name;
-    const count = document.createElement('span');
-    count.className = 'pfish';
-    count.textContent = fish === 1 ? '1 kind of fish' : `${fish} kinds of fish`;
-    b.append(name, count);
+    const gradeName = findGrade(live.grade)?.label ?? '';
+    b.setAttribute('aria-label', `${live.name}, ${fish} kinds of fish${gradeName ? `, ${gradeName}` : ''}`);
+    b.innerHTML = `<span class="pchar" aria-hidden="true">${anglerPicture(live.look, { viewBox: '24 22 150 170', label: '' })}</span>`
+      + '<span class="pname"></span>'
+      + `<span class="pfish" aria-hidden="true">${fish}<svg width="20" height="20"><use href="#i-fish"/></svg></span>`
+      + `<span class="pgrade" aria-hidden="true">${gradeName}</span>`;
+    b.querySelector('.pname').textContent = live.name;
     b.addEventListener('click', () => {
       switchProfile(p.id);
       renderProfiles();
       list.querySelector('[aria-checked="true"]')?.focus();
     });
+    const tools = document.createElement('div');
+    tools.className = 'ptools';
     const pencil = document.createElement('button');
     pencil.type = 'button';
     pencil.className = 'pencil secondary';
     pencil.dataset.id = String(p.id);
     pencil.setAttribute('aria-label', `Rename ${live.name}`);
+    pencil.dataset.tip = 'Rename';
     pencil.innerHTML = '<svg aria-hidden="true"><use href="#i-pencil"/></svg>';
     pencil.addEventListener('click', () => renderProfiles(p.id));
+    const scholar = document.createElement('button');
+    scholar.type = 'button';
+    scholar.className = 'scholar secondary';
+    scholar.dataset.id = String(p.id);
+    scholar.setAttribute('aria-label', `Grade level for ${live.name}${gradeName ? `, now ${gradeName}` : ''}`);
+    scholar.dataset.tip = 'Grade level';
+    scholar.innerHTML = '<svg aria-hidden="true"><use href="#i-scholar"/></svg>';
+    scholar.addEventListener('click', () => renderProfiles(null, p.id));
     const trash = document.createElement('button');
     trash.type = 'button';
     trash.className = 'trash secondary';
     trash.dataset.id = String(p.id);
     trash.setAttribute('aria-label', `Delete ${live.name}. Press and hold to confirm`);
-    trash.title = 'Hold to delete';
+    trash.dataset.tip = 'Hold to delete';
     trash.innerHTML = '<svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg><svg class="hold-ring" viewBox="0 0 44 44" aria-hidden="true"><circle class="track" cx="22" cy="22" r="18"/><circle class="arc" cx="22" cy="22" r="18" pathLength="100"/></svg>';
     holdToConfirm(trash, HOLD_DELETE_MS, () => deleteProfile(p.id));
-    row.append(b, pencil, trash);
-    list.append(row);
+    tools.append(pencil, scholar, trash);
+    col.append(b, tools);
+    list.append(col);
+  }
+}
+/** Set a player's grade. It also sets that player's starting math level and operations (a parent can change them later). */
+function setPlayerGrade(id, g) {
+  const preset = gradeSettings(g);
+  if (!preset) return;
+  if (id === activeId) {
+    grade = g;
+    applySettings({ ...settings, ...preset }); // saves too
+  } else {
+    const p = state.profiles.find((q) => q.id === id);
+    state = updateProfile(state, id, { grade: g, settings: sanitizeSettings({ ...p.settings, ...preset }) });
+    persist();
   }
 }
 function focusProfile(id, selector) {
@@ -281,6 +342,7 @@ function loadProfile(p) {
   look = p.look;
   seenStars = p.seenStars;
   tank = p.tank;
+  grade = p.grade;
   carriedMissed = [];
   lastHeader = '';
   playSeconds = 0;
@@ -363,7 +425,9 @@ $('customizeBody').addEventListener('click', (e) => {
   const tile = e.target.closest('.tile');
   const swatch = e.target.closest('.swatch');
   const random = e.target.closest('[data-action="random"]');
-  if (random) {
+  if (e.target.closest('#customizeDone')) {
+    backFromScreen();
+  } else if (random) {
     changeLook(randomOutfit(look, unlockLevel(), Math.random));
     audio.play('click');
     renderCustomize('[data-action="random"]');
@@ -396,6 +460,7 @@ let aqTab = 'fish';
 let aqSheetOpen = false;
 function setSheet(open, focusBack = true) {
   aqSheetOpen = open;
+  updateAqHint();
   $('aqSheet').hidden = !open;
   $('aqEdit').setAttribute('aria-expanded', String(open));
   if (open) $('aqSheet').querySelector('.tab[aria-selected="true"]')?.focus();
@@ -415,11 +480,27 @@ function openAquarium(tab = 'fish') {
   aqTab = tab;
   openFrom('aquarium');
 }
+/** The aquarium's one tutorial hint at a time: add fish first, then feed them. Gone once they have eaten. */
+function updateAqHint() {
+  const el = $('aqHint');
+  if (!el) return;
+  let text = '';
+  let up = false;
+  if (aqSheetOpen) text = '';
+  else if (!Object.keys(collection.counts).length) text = 'Catch a fish first, then it can live in your tank!';
+  else if (fishInTank(tank) === 0) { text = 'Click the castle to add fish and decorations!'; up = true; }
+  else if (!settings.seenFeedTip) text = 'Click the tank to drop fish food!';
+  el.hidden = !text;
+  el.classList.toggle('up', up);
+  const arrows = (mark) => (text.startsWith('Catch') ? '' : `<span class="arrows" aria-hidden="true">${mark} ${mark} ${mark}</span>`);
+  el.innerHTML = text ? `${arrows(up ? '\u25b2' : '\u25bc')}<span>${text}</span>${arrows(up ? '\u25b2' : '\u25bc')}` : '';
+}
 function renderAqSlots() {
   const stars = unlockLevel();
   const progress = slotProgress(stars, settings.unlockAll ? 0 : currentProgress().fraction);
   $('aqSlots').innerHTML = slotsHtml({ used: fishInTank(tank), progress });
   $('aqPill').innerHTML = pillHtml({ used: fishInTank(tank), slots: progress.slots });
+  updateAqHint();
 }
 function renderAqPanel(focus = null) {
   $('aqTabs').innerHTML = aquariumTabsHtml(aqTab);
@@ -526,6 +607,10 @@ function tankFrame(ts) {
   const next = stepTank(tankFish, speciesOf(), { rng, food: tankFood }, dt);
   tankFish = next.fish;
   tankFood = next.food;
+  if (!settings.seenFeedTip && tankFish.some((f) => f.growth > 1)) {
+    applySettings({ ...settings, seenFeedTip: true }); // a fish ate: the feeding hint has done its job
+    updateAqHint();
+  }
   paintTank();
   tankLoop = requestAnimationFrame(tankFrame);
 }
@@ -643,7 +728,7 @@ $('chip').addEventListener('click', () => openAquarium('collection'));
 $('menuSettings').addEventListener('click', openSettingsGated);
 
 // --- How to play: the whole tutorial, step by step ---
-const FRESH_HINTS = { seenIntro: false, seenStarTip: false, seenAnswerTip: false };
+const FRESH_HINTS = { seenIntro: false, seenStarTip: false, seenAnswerTip: false, seenFeedTip: false };
 let howToPage = 0;
 function renderHowTo(page) {
   howToPage = Math.min(PAGES.length - 1, Math.max(0, page));
@@ -670,7 +755,7 @@ function setDrawer(open) {
   $('dim').hidden = !drawerOpen;
   $('btnMenu').setAttribute('aria-expanded', String(drawerOpen));
   $('drawer').inert = !drawerOpen;
-  if (drawerOpen) $('drawerPlay').focus();
+  if (drawerOpen) $('drawerPlay').focus({ preventScroll: true }); // scrolling to the off-screen drawer is what made the page jerk
   else if (!screen) $('btnMenu').focus?.();
 }
 setDrawer(false);
@@ -689,7 +774,6 @@ $('btnDress').addEventListener('click', () => { setDrawer(false); openFrom('cust
 $('btnSettings').addEventListener('click', () => { setDrawer(false); openSettingsGated(); });
 $('drawerSwitch').addEventListener('click', () => { setDrawer(false); showScreen('menu'); });
 $('settingsDone').addEventListener('click', backFromScreen);
-$('customizeDone').addEventListener('click', backFromScreen);
 $('breakContinue').addEventListener('click', () => {
   playSeconds = 0;
   closeScreen();
@@ -733,6 +817,7 @@ function syncSettingsForm() {
   $('fishScaleText').textContent = `${Math.round(settings.fishScale * 100)}%`;
   $('setReadAloud').checked = settings.readAloud;
   $('setReadAloud').disabled = !speaker.available;
+  populateVoices();
   $('setName').value = profileName;
   $('settingsWho').textContent = `(${profileName})`;
   $('statsBody').innerHTML = statsHtml(stats);
@@ -740,6 +825,7 @@ function syncSettingsForm() {
 
 function applySettings(next) {
   settings = sanitizeSettings(next);
+  speaker.setVoice(settings.voice);
   $('soundState').textContent = settings.sound ? 'On' : 'Off';
   $('drawerSound').classList.toggle('off', !settings.sound);
   $('drawerSound').setAttribute('aria-pressed', String(settings.sound));
@@ -777,7 +863,21 @@ $('screen-settings').addEventListener('change', (e) => {
   else if (t.id === 'setBreak') applySettings({ ...settings, breakMinutes: Number(t.value) });
   else if (t.id === 'setSound') applySettings({ ...settings, sound: t.checked });
   else if (t.id === 'setReadAloud') applySettings({ ...settings, readAloud: t.checked });
+  else if (t.id === 'setVoice') { applySettings({ ...settings, voice: t.value }); speaker.speak('What is seven plus five?'); }
 });
+/** Fill the Voice list with the English voices on this device (best first); the first entry picks automatically. */
+function populateVoices() {
+  const select = $('setVoice');
+  const voices = speaker.voices();
+  select.innerHTML = '';
+  select.append(new Option(voices.length ? `Automatic (${voices[0].name})` : 'Automatic', ''));
+  for (const v of voices) select.append(new Option(`${v.name}${v.localService ? '' : ' (online)'}`, v.name));
+  select.value = voices.some((v) => v.name === settings.voice) ? settings.voice : '';
+  select.disabled = !speaker.available || voices.length === 0;
+  $('testVoice').disabled = !speaker.available;
+}
+window.speechSynthesis?.addEventListener?.('voiceschanged', populateVoices);
+$('testVoice').addEventListener('click', () => { speaker.unlock(); speaker.speak('What is seven plus five? Is it eleven, twelve, or thirteen?'); });
 $('showHints').addEventListener('click', () => {
   applySettings({ ...settings, ...FRESH_HINTS });
   $('showHints').textContent = 'The hints will show on your next cast';
@@ -884,8 +984,19 @@ document.addEventListener('click', (e) => {
   if (button && !button.classList.contains('choice') && button.id !== 'hearIt') audio.play('click');
 });
 
+/** Say the question, lighting up each number, operation and answer as the voice reaches it. */
+function speakQuestion(q) {
+  const plan = questionSpeechPlan(q);
+  speaker.speak(plan.text, {
+    ranges: plan.ranges,
+    onRange: (id) => {
+      for (const el of document.querySelectorAll('#panel .speaking')) el.classList.remove('speaking');
+      if (id) for (const el of document.querySelectorAll(`#panel [data-hl="${id}"]`)) el.classList.add('speaking');
+    },
+  });
+}
 $('hearIt').addEventListener('click', () => {
-  if (session) speaker.speak(fullQuestionSpeech(session.question));
+  if (session) speakQuestion(session.question);
 });
 $('letgo').addEventListener('click', () => {
   if (!session || session.result) return;
@@ -969,6 +1080,21 @@ $('tipDress').addEventListener('click', () => {
 });
 
 // --- Panel and banner ---
+/** Float the tutorial bubble to the right of the answer buttons, pointing at them. False when there is no room. */
+function placeAnswerTip(text) {
+  const el = $('answerTip');
+  const st = stageEl.getBoundingClientRect();
+  const c = $('choices').getBoundingClientRect();
+  const left = c.right - st.left + 16;
+  const width = Math.min(240, st.width - left - 10);
+  if (width < 150 || c.height === 0) return false;
+  el.hidden = false;
+  if ($('answerTipText').textContent !== text) $('answerTipText').textContent = text;
+  el.style.left = `${left}px`;
+  el.style.width = `${width}px`;
+  el.style.top = `${c.top - st.top + c.height / 2 - el.offsetHeight / 2}px`;
+  return true;
+}
 function answerTip(choices) {
   const keys = Array.from({ length: Math.min(4, choices) }, (_, i) => i + 1).join(', ').replace(/, (\d)$/, ' or $1');
   return `${coarse ? 'Tap' : 'Click'} the right answer!${coarse ? '' : ` Or press ${keys}.`}`;
@@ -983,13 +1109,13 @@ function drawPanel() {
   if (!session) {
     $('angler').classList.remove('fighting', 'cheer');
     $('streak').hidden = true;
+    $('answerTip').hidden = true;
     return;
   }
   const q = session.question;
   if (builtQuestion !== q) {
     builtQuestion = q;
-    if (settings.readAloud && !screen) speaker.speak(fullQuestionSpeech(q));
-    $('question').innerHTML = `<span>${q.text}</span><span>= ?</span>`;
+    $('question').innerHTML = `<span>${q.parts ? q.parts.map((part, i) => `<span class="qp" data-hl="q${i}">${part.text}</span>`).join(' ') : q.text}</span><span>= ?</span>`;
     $('question').classList.toggle('long', q.text.length > 6);
     $('choices').classList.toggle('four', q.choices.length > 3);
     $('choices').innerHTML = '';
@@ -998,9 +1124,11 @@ function drawPanel() {
       b.type = 'button';
       b.className = 'choice';
       b.innerHTML = `<span class="key">${i + 1}</span>${value}`;
+      b.dataset.hl = `c${i}`;
       b.addEventListener('click', () => answerWith(i));
       $('choices').append(b);
     });
+    if (settings.readAloud && !screen) speakQuestion(q);
   }
   [...$('choices').children].forEach((b, i) => {
     b.classList.toggle('locked', isLocked(session, i));
@@ -1032,7 +1160,13 @@ function drawPanel() {
   else if (isDraining(session)) hint = 'The fish is pulling back...';
   else if (session.stats.correct > 0) hint = `Keep going! (${species.name})`;
   $('panelHint').textContent = hint;
-  $('panelHint').classList.toggle('tip', teaching && hint === answerTip(q.choices.length));
+  const tipOn = teaching && hint === answerTip(q.choices.length);
+  // The first-fight hint floats beside the answers and points at them; on a narrow screen with no room it goes in the panel.
+  const floating = tipOn && placeAnswerTip(hint);
+  if (!floating) $('answerTip').hidden = true;
+  if (floating) $('panelHint').textContent = `Reel in the ${species.name}!`;
+  $('panelHint').classList.toggle('tip', tipOn && !floating);
+  $('panelHint').classList.toggle('tutor', tipOn && !floating); // tutorial text always uses the shared bobbing bubble style
   announce(hint);
   $('letgo').hidden = Boolean(session.result);
   $('hearIt').hidden = !speaker.available || Boolean(session.result);
@@ -1160,14 +1294,20 @@ function updateStatus() {
 
 // --- Drawing the world ---
 const WAG_FRAMES = 12;
+/**
+ * The id of a fish picture. Each picture is built once and kept in <defs>; every fish just points at one with <use>,
+ * so a fish changing its tail frame is one attribute change instead of rebuilding its whole drawing.
+ */
 function fishPicture(species, flip, frame) {
   const k = `${species.id}:${flip}:${frame}`;
-  let svg = pictureCache.get(k);
-  if (!svg) {
-    svg = fishStyledSvg(species, 'arcade', { time: ((frame + 0.5) / WAG_FRAMES) * ((2 * Math.PI) / 7), flip, pxPerUnit: scene.pxPerUnit });
-    pictureCache.set(k, svg);
+  let id = pictureCache.get(k);
+  if (!id) {
+    const svg = fishStyledSvg(species, 'arcade', { time: ((frame + 0.5) / WAG_FRAMES) * ((2 * Math.PI) / 7), flip, pxPerUnit: scene.pxPerUnit });
+    id = `fp${++pictureSeq}`;
+    $('pictureDefs').insertAdjacentHTML('beforeend', `<g id="${id}">${svg}</g>`);
+    pictureCache.set(k, id);
   }
-  return svg;
+  return id;
 }
 
 function drawFish() {
@@ -1179,7 +1319,9 @@ function drawFish() {
     if (!entry) {
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       fishLayer.append(g);
-      entry = { g, key: '' };
+      const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      g.append(use);
+      entry = { g, use, key: '' };
       fishEls.set(f.uid, entry);
     }
     const flip = f.dir < 0;
@@ -1187,7 +1329,7 @@ function drawFish() {
     const frame = Math.floor((world.time * (f.state === 'hooked' ? 2.5 : 1) * 7 / (2 * Math.PI)) * WAG_FRAMES) % WAG_FRAMES;
     const key = `${frame}:${flip}`;
     if (key !== entry.key) {
-      entry.g.innerHTML = fishPicture(species, flip, frame);
+      entry.use.setAttribute('href', `#${fishPicture(species, flip, frame)}`);
       entry.key = key;
     }
     let { x, y } = f;
@@ -1207,6 +1349,7 @@ function drawFish() {
   }
 }
 
+let lineEls = null;
 function drawHook() {
   const tip = scene.hook.rodTip;
   // A hook hanging at rest sways a little, like a real one.
@@ -1219,10 +1362,23 @@ function drawHook() {
   const sag = h.phase === 'hooked' ? 2 : Math.min(24, dist * 0.06);
   const mx = (tip.x + h.x) / 2;
   const my = (tip.y + h.y) / 2 + sag;
-  lineLayer.innerHTML =
-    `<path d="M ${tip.x} ${tip.y} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${h.x.toFixed(1)} ${h.y.toFixed(1)}" fill="none" stroke="#f4fbff" stroke-width="1.6" opacity="0.9"/>` +
-    `<g transform="translate(${h.x.toFixed(1)} ${h.y.toFixed(1)})"><circle r="3" fill="none" stroke="#f4fbff" stroke-width="1.8"/>` +
-    `<path d="M 0 3 L 0 11 Q 0 18 -7 16 Q -10 15 -9 11" fill="none" stroke="#dfe7ec" stroke-width="2.4" stroke-linecap="round"/></g>`;
+  if (!lineEls) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const make = (tag, attrs, parent = lineLayer) => {
+      const el = document.createElementNS(ns, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      parent.append(el);
+      return el;
+    };
+    const line = make('path', { fill: 'none', stroke: '#f4fbff', 'stroke-width': 1.6, opacity: 0.9 });
+    const hook = make('g', {});
+    make('circle', { r: 3, fill: 'none', stroke: '#f4fbff', 'stroke-width': 1.8 }, hook);
+    make('path', { d: 'M 0 3 L 0 11 Q 0 18 -7 16 Q -10 15 -9 11', fill: 'none', stroke: '#dfe7ec', 'stroke-width': 2.4, 'stroke-linecap': 'round' }, hook);
+    lineEls = { line, hook };
+  }
+  // The line and hook are created once and only moved, never rebuilt, so a frame costs two attribute changes.
+  lineEls.line.setAttribute('d', `M ${tip.x} ${tip.y} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${h.x.toFixed(1)} ${h.y.toFixed(1)}`);
+  lineEls.hook.setAttribute('transform', `translate(${h.x.toFixed(1)} ${h.y.toFixed(1)})`);
 }
 
 function drawDebug() {

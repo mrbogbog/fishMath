@@ -66,3 +66,7 @@ Whichever is chosen, keep enough contrast that fish stand out from the water (ch
 - Final scene palette (above) and the painted or flat treatment of backgrounds and the menu art.
 - Whether fish become raster sprites or stay vector in this style (vector fits Arcade Pop well, and is cheaper on phones than rebuilding detail every frame).
 - Item art for hats, coats, boots and rods beyond the three examples each.
+
+## Tutorial text
+
+All tutorial and how-to-start text uses one style: a **bobbing yellow bubble** (`#ffe14d`, dark `#1b0b3a` text, 4px dark outline, hard shadow, gentle up-and-down bob). In code this is the `tutor` class. It is used for "Click the water to cast your line!", the first-fight answer hint, the stars note, and the aquarium hints. Any new tutorial text must use it too. Where a hint points at something, put arrows (▼ or ▲) inside the bubble. The bob stops under reduced motion.

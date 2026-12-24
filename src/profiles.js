@@ -75,7 +75,7 @@ export function topMissed(stats, n = 5) {
 }
 
 export function defaultProfile(id) {
-  return { id, name: defaultName(id), settings: sanitizeSettings(DEFAULT_SETTINGS), collection: emptyCollection(), stats: emptyStats(), look: defaultLook(), seenStars: 0, tank: defaultTank() };
+  return { id, name: defaultName(id), settings: sanitizeSettings(DEFAULT_SETTINGS), collection: emptyCollection(), stats: emptyStats(), look: defaultLook(), seenStars: 0, tank: defaultTank(), grade: null };
 }
 
 export function sanitizeProfile(raw, id, validSpeciesIds) {
@@ -89,6 +89,7 @@ export function sanitizeProfile(raw, id, validSpeciesIds) {
     look: sanitizeLook(r.look),
     seenStars: count(r.seenStars),
     tank: sanitizeTank(r.tank, validSpeciesIds),
+    grade: Number.isInteger(r.grade) && r.grade >= 0 && r.grade <= 6 ? r.grade : null,
   };
 }
 

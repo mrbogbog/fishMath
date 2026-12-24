@@ -1,9 +1,9 @@
 {
   "name": "fish-game",
-  "version": "0.10.3",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
-  "description": "Fishing math game for kids. See overview.md for the spec.",
+  "description": "Fish School: a fishing math game for kids. See overview.md for the spec.",
   "scripts": {
     "test": "node --test",
     "simulate": "node scripts/simulate.js",

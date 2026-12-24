@@ -25,6 +25,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   unlockAll: false, // every cosmetic is available without earning stars (a parent's choice)
   seenStarTip: false, // the one-time note about stars and Dress up has been shown
   seenAnswerTip: false, // the first fight's hint about picking an answer has been shown
+  seenFeedTip: false, // a fish has eaten fish food, so the aquarium's "click to feed" hint is gone for good
+  voice: '', // the read-aloud voice by name; empty picks the best one on the device
 });
 
 /**
@@ -52,6 +54,8 @@ export function sanitizeSettings(raw) {
     unlockAll: typeof r.unlockAll === 'boolean' ? r.unlockAll : d.unlockAll,
     seenStarTip: typeof r.seenStarTip === 'boolean' ? r.seenStarTip : d.seenStarTip,
     seenAnswerTip: typeof r.seenAnswerTip === 'boolean' ? r.seenAnswerTip : d.seenAnswerTip,
+    seenFeedTip: typeof r.seenFeedTip === 'boolean' ? r.seenFeedTip : d.seenFeedTip,
+    voice: typeof r.voice === 'string' ? r.voice.replace(/[\u0000-\u001f<>&"]/g, '').slice(0, 120) : d.voice,
   };
 }
 

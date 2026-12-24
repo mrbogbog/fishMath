@@ -55,3 +55,4 @@ Today the game covers add, subtract, multiply and divide with levels. Ways to gr
 - **Word problems:** short fish-themed stories read aloud ("There are 12 fish. 5 swim away. How many are left?"), a good bridge to reading and spelling too.
 - **How it would fit:** a grade-style level for each subject (see the intro-flow idea), levels in `tuning.json` and `questions.js` like today, answers still multiple choice (or typed for older players), and the same soft failure and no-pressure design.
 - **Looking after the choices:** very large answer sets and drag-and-drop need keyboard and screen-reader equivalents, and the wrong answers should stay believable but never trick the child.
+- **Fish grouping.** Fish with larger numbers spawn together in a group, both in the fish tank and in different places in the pond, so a school looks like a school and some spots have more fish than others.

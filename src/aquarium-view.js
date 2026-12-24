@@ -13,11 +13,16 @@ const n = (v) => Math.round(v * 100) / 100;
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const INK = '#1b2a35';
 
-// Where things sit in the tank (x of the middle of each item; items are drawn on the sand).
+// Where things sit in the tank (x of the middle of each item). Decorations, the bubbler and the front plants stand ON TOP of
+// the rocks; a second, taller row of plants grows from behind them.
 const SPOTS = {
-  decor: { x: 278, y: 234, scale: 1 },
-  bubbler: { x: 116, y: 236, scale: 1 },
-  plants: [{ x: 38, y: 238, scale: 1, flip: false }, { x: 362, y: 238, scale: 1, flip: true }, { x: 196, y: 240, scale: 0.7, flip: false }],
+  decor: { x: 278, y: FLOOR_Y + 18, scale: 1 },
+  bubbler: { x: 116, y: FLOOR_Y + 20, scale: 1 },
+  plantsBack: [
+    { x: 12, y: FLOOR_Y + 12, scale: 1.7 }, { x: 74, y: FLOOR_Y + 12, scale: 1.45, flip: true }, { x: 158, y: FLOOR_Y + 12, scale: 1.6 },
+    { x: 236, y: FLOOR_Y + 12, scale: 1.4, flip: true }, { x: 332, y: FLOOR_Y + 12, scale: 1.65 }, { x: 392, y: FLOOR_Y + 12, scale: 1.5, flip: true },
+  ],
+  plantsFront: [{ x: 40, y: FLOOR_Y + 24, scale: 1.5 }, { x: 362, y: FLOOR_Y + 24, scale: 1.5, flip: true }, { x: 198, y: FLOOR_Y + 26, scale: 1.1 }],
 };
 const place = (markup, { x, y, scale = 1, flip = false }) => `<g transform="translate(${x} ${y}) scale(${flip ? -scale : scale} ${scale})">${markup}</g>`;
 
@@ -81,17 +86,19 @@ export function tankSceneSvg(items) {
   const plants = findTankItem('plants', items.plants);
   const bubbler = findTankItem('bubbler', items.bubbler);
   const sand = findTankItem('sand', items.sand);
-  const back = [
+  // Back to front: tall plants behind, the rocks, then everything that stands on the rocks.
+  const behind = plants ? `<g opacity=".8">${SPOTS.plantsBack.map((spot) => place(plants.draw(), spot)).join('')}</g>` : '';
+  const onSand = [
     decor ? place(decor.draw(), SPOTS.decor) : '',
-    plants ? SPOTS.plants.map((spot) => place(plants.draw(), spot)).join('') : '',
     bubbler ? place(bubbler.draw(), SPOTS.bubbler) : '',
+    plants ? SPOTS.plantsFront.map((spot) => place(plants.draw(), spot)).join('') : '',
   ].join('');
   const stream = bubbler ? bubblesSvg(SPOTS.bubbler.x + bubbler.mouth.x, SPOTS.bubbler.y + bubbler.mouth.y, bubbler.bubbles) : '';
   return `<svg viewBox="0 0 ${TANK_W} ${TANK_H}" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" role="img" aria-hidden="true">`
     + '<defs><linearGradient id="tkWater" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ee0ff"/><stop offset=".6" stop-color="#2b7bff"/><stop offset="1" stop-color="#4b2bd9"/></linearGradient></defs>'
     + `<rect width="${TANK_W}" height="${TANK_H}" fill="url(#tkWater)"/>`
     + '<path d="M 60 0 L 110 0 L 70 230 L 20 230 Z M 190 0 L 215 0 L 190 230 L 160 230 Z M 300 0 L 340 0 L 330 230 L 290 230 Z" fill="#ffffff" opacity=".07"/>'
-    + back + sandSvg(sand) + stream + '</svg>';
+    + behind + sandSvg(sand) + onSand + stream + '</svg>';
 }
 
 /** One tank item pictured on its own (for tiles and unlock messages). */
@@ -111,7 +118,7 @@ const ico = (id) => `<svg aria-hidden="true" width="20" height="20"><use href="#
 export function aquariumShellHtml() {
   return '<div class="tank-frame" id="tankFrame"><div class="tank" id="tank" tabindex="0" role="group" aria-label="Your fish tank. Click it to drop fish food.">'
     + '<div id="tankScene"></div><div id="tankFish"></div></div><div class="frame-art" id="frameArt" aria-hidden="true"></div>'
-    + `<p class="aq-hint"><span class="arrows" aria-hidden="true">\u25bc \u25bc \u25bc</span> <span>Click the tank to drop fish food! (Sometimes it is coffee.)</span> <span class="arrows" aria-hidden="true">\u25bc \u25bc \u25bc</span></p>`
+    + '<p class="aq-hint tutor" id="aqHint" hidden></p>'
     + '</div>'
     + '<div class="aq-hud"><button type="button" class="aq-pill" id="aqPill" aria-controls="aqSheet" aria-label="Fish in the tank. Open the tank editor"></button>'
     + `<div class="aq-btns"><button type="button" id="aqEdit" aria-expanded="false" aria-controls="aqSheet">${ico('i-castle')}<span>Edit tank</span></button>`

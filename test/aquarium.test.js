@@ -33,7 +33,7 @@ test('slot progress counts the part of a star already earned', () => {
 });
 
 test('a saved tank is cleaned up', () => {
-  const t = sanitizeTank({ fish: { minnow: 2, nope: 5, perch: -1, trout: 1.5 }, items: { decor: 'nope', plants: null, bubbler: 'clam', sand: 'x' }, touched: true }, ids);
+  const t = sanitizeTank({ fish: { minnow: 2, nope: 5, perch: -1, trout: 1.5 }, items: { decor: 'nope', plants: null, bubbler: 'clam', sand: 'x' } }, ids);
   assert.deepEqual(t.fish, { minnow: 2 });
   assert.equal('size' in t || 'speed' in t, false); // the size and speed dials are gone
   assert.equal(t.items.decor, null);
@@ -42,23 +42,22 @@ test('a saved tank is cleaned up', () => {
   assert.deepEqual(sanitizeTank(undefined), defaultTank());
 });
 
-test('an untouched tank stocks itself with caught fish, within the slots', () => {
+test('the tank never stocks itself: the player places the first fish', () => {
   const t = fitTank(defaultTank(), { collection: caught('minnow', 'bluegill', 'perch', 'trout'), stars: 0, slots: 3 });
-  assert.equal(fishInTank(t), 3);
-  assert.equal(fitTank(defaultTank(), { collection: caught(), stars: 0, slots: 3 }).fish.minnow, undefined);
+  assert.equal(fishInTank(t), 0);
+  assert.equal(fishInTank(fitTank(setFishCount(defaultTank(), 'minnow', 2, { slots: 3, collection: caught('minnow') }), { collection: caught('minnow'), stars: 0, slots: 3 })), 2);
 });
 
 test('choosing fish: only caught species, never more than the slots', () => {
   const rules = { collection: caught('minnow', 'perch'), slots: 3 };
   let t = setFishCount(defaultTank(), 'minnow', 2, rules);
   assert.equal(t.fish.minnow, 2);
-  assert.equal(t.touched, true);
   t = setFishCount(t, 'perch', 5, rules);
   assert.equal(t.fish.perch, 1); // only one slot was left
   assert.equal(setFishCount(t, 'trout', 1, rules), t); // never caught
   t = setFishCount(t, 'minnow', 0, rules);
   assert.equal(t.fish.minnow, undefined);
-  // Once chosen, the tank does not restock itself, and fewer slots trims it.
+  // Fewer slots trims the tank.
   const fit = fitTank(t, { collection: caught('minnow', 'perch', 'trout'), stars: 0, slots: 3 });
   assert.deepEqual(fit.fish, { perch: 1 });
 });
@@ -85,7 +84,7 @@ test('equipping needs the unlock; decorations and plants may be removed', () => 
   assert.equal(open.items.decor, 'rocks');
   assert.equal(equipTank(open, 'decor', null, 0).items.decor, null);
   assert.equal(equipTank(t, 'sand', null, 0), t); // sand cannot be removed
-  assert.equal(fitTank({ ...open, touched: true }, { collection: caught(), stars: 0, slots: 3 }).items.decor, null); // locked again after a reset
+  assert.equal(fitTank(open, { collection: caught(), stars: 0, slots: 3 }).items.decor, null); // locked again after a reset
 });
 
 test('every tank item draws, and the tank scene is valid markup', () => {
@@ -159,25 +158,30 @@ function run(fish, species, rng, seconds, watch) {
 }
 const hungry = (extra = {}) => ({ uid: 1, speciesId: 'minnow', x: 200, y: 100, dir: 1, targetY: 100, timer: 9, phase: 0, growth: 1, meal: null, mealTimer: 0, boost: 0, vx: 0, vy: 0, ...extra });
 
-test('after fish food a fish dives to the bottom for a second or two, then swims back to the top', () => {
+test('after fish food a fish just keeps swimming (no dive to the bottom)', () => {
   const rng = createRng(21);
   const minnow = byId.minnow;
   const food = [{ id: 1, kind: 'food', x: 200 + tankFishBox(minnow).w * 0.4, y: 100 }];
   let fish = stepTankFish(hungry(), minnow, { rng, food }, 0.05).fish;
-  assert.equal(fish.meal, 'down');
   assert.ok(fish.growth > 1);
-  const { h } = tankFishBox(minnow, fish.growth);
-  const bottom = FLOOR_Y - h / 2 - 2;
-  let reachedBottom = null;
-  let restSeconds = 0;
-  let topAgain = null;
-  fish = run(fish, minnow, rng, 12, (f, t) => {
-    if (f.meal === 'rest') { reachedBottom ??= t; restSeconds += 0.05; }
-    if (reachedBottom !== null && f.meal === null && topAgain === null) topAgain = f.y;
-  });
-  assert.ok(reachedBottom !== null && reachedBottom < 3, 'it got to the bottom quickly');
-  assert.ok(restSeconds >= 0.9 && restSeconds <= 2.2, `it stayed down about 1 to 2 seconds (${restSeconds})`);
-  assert.ok(topAgain !== null && topAgain < bottom - 60, 'and then it was back up near the top');
+  assert.equal(fish.meal ?? null, null);
+  const y0 = fish.y;
+  let lowest = y0;
+  fish = run(fish, minnow, rng, 4, (f) => { lowest = Math.max(lowest, f.y); });
+  assert.ok(lowest < y0 + 40, 'it did not head for the bottom');
+});
+
+test('fish are keen and have a generous mouth: food a little way off is eaten, and they dash to it', () => {
+  const rng = createRng(30);
+  const minnow = byId.minnow;
+  const { w } = tankFishBox(minnow);
+  // Food ahead and a little below the mouth is eaten at once.
+  const near = [{ id: 1, kind: 'food', x: 200 + w * 0.5 + 12, y: 112 }];
+  assert.equal(stepTankFish(hungry(), minnow, { rng, food: near }, 0.05).eaten, 1);
+  // Far food: the fish covers more than three times its cruising distance.
+  const far = [{ id: 2, kind: 'food', x: 330, y: 100 }];
+  const moved = stepTankFish(hungry(), minnow, { rng, food: far }, 1).fish.x - 200;
+  assert.ok(moved > minnow.swim.speed * 0.45 * 2.5, `dashed ${moved}`);
 });
 
 test('fish food keeps making a fish grow, up to a limit', () => {
@@ -217,13 +221,13 @@ test('coffee: twelve times faster for five seconds, bouncing off every wall', ()
   assert.equal(fish.boost, 0, 'back to normal after five seconds');
 });
 
-test('one drop in ten is coffee', () => {
-  assert.equal(pickFoodKind(() => 0.05), 'coffee');
-  assert.equal(pickFoodKind(() => 0.5), 'food');
+test('fifteen drops in a hundred are coffee', () => {
+  assert.equal(pickFoodKind(() => 0.14), 'coffee');
+  assert.equal(pickFoodKind(() => 0.16), 'food');
   const rng = createRng(1);
   let coffee = 0;
   for (let i = 0; i < 5000; i++) if (pickFoodKind(rng) === 'coffee') coffee++;
-  assert.ok(coffee > 400 && coffee < 600, `about 10% (${coffee})`);
+  assert.ok(coffee > 650 && coffee < 850, `about 15% (${coffee})`);
   assert.equal(dropFood([], 10, 1, 'coffee')[0].kind, 'coffee');
 });
 
@@ -237,10 +241,19 @@ test('sand is chunky rocks that cover the whole floor', () => {
   }
 });
 
-test('uneaten food settles and then disappears; the pinch size is limited', () => {
+test('food that sits on the bottom for two seconds goes back to the top; the pinch size is limited', () => {
   let food = dropFood([], 100, 1);
-  for (let i = 0; i < 200; i++) food = stepFood(food, 0.1);
-  assert.equal(food.length, 0);
+  let sat = 0;
+  let respawned = false;
+  for (let i = 0; i < 400 && !respawned; i++) {
+    const before = food[0];
+    food = stepFood(food, 0.05);
+    if (before.settled) sat += 0.05;
+    if (before.settled && !food[0].settled) respawned = true;
+  }
+  assert.ok(respawned, 'it respawned');
+  assert.ok(sat >= 1.9 && sat <= 2.2, `after about two seconds (${sat})`);
+  assert.ok(food[0].y < 30 && food.length === 1, 'back at the top, same piece');
   let many = [];
   for (let i = 0; i < FOOD_MAX + 5; i++) many = dropFood(many, 50 + i, i + 1);
   assert.equal(many.length, FOOD_MAX);
@@ -262,7 +275,7 @@ test('the screens render for every tab', () => {
 test('a player keeps their own tank', () => {
   const p = defaultProfile(2);
   assert.deepEqual(p.tank, defaultTank());
-  const saved = sanitizeProfile({ ...p, tank: { ...defaultTank(), fish: { minnow: 2 }, touched: true } }, 2, ids);
+  const saved = sanitizeProfile({ ...p, tank: { ...defaultTank(), fish: { minnow: 2 } } }, 2, ids);
   assert.equal(saved.tank.fish.minnow, 2);
   assert.deepEqual(sanitizeProfile({}, 1, ids).tank, defaultTank());
 });

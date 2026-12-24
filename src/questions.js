@@ -21,6 +21,7 @@ const WORDS = { add: 'plus', sub: 'minus', mul: 'times', div: 'divided by' };
  * @property {number} b
  * @property {string} text         Display text, e.g. "7 + 5".
  * @property {string} spokenText   For read-aloud, e.g. "7 plus 5".
+ * @property {{text: string, spoken: string}[]} parts  The number, operation and number, shown and spoken (for highlighting while read aloud).
  * @property {number} answer
  * @property {number[]} choices    Sorted ascending so button positions are predictable.
  * @property {number} correctIndex Index of the answer within choices.
@@ -172,6 +173,11 @@ function buildQuestion(op, a, b, answer, choiceCount, rng) {
     b,
     text: `${a} ${SYMBOLS[op]} ${b}`,
     spokenText: `${a} ${WORDS[op]} ${b}`,
+    parts: [
+      { text: String(a), spoken: String(a) },
+      { text: SYMBOLS[op], spoken: WORDS[op] },
+      { text: String(b), spoken: String(b) },
+    ],
     answer,
     choices,
     correctIndex: choices.indexOf(answer),

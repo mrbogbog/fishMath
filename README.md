@@ -1,4 +1,4 @@
-# Fishing Math Game
+# Fish School
 
 A fishing-themed web game that helps children (age 5 and up) practice arithmetic. Cast a hook, steer it to a fish, then answer math questions to reel it in. Failure is soft, difficulty is configurable, and progress is a collection of fish, never a gameplay advantage.
 

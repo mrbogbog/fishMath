@@ -23,6 +23,7 @@ Tick items off in `TODO.md` as they are finished. Do not start the next stage un
 - Game logic is pure and testable (injected rng, storage, audio, speech). Only `src/game.js` touches the DOM.
 - Tunable numbers and content live in data: `src/tuning.json`, `scene.json`, `fish.json`, `presets.js`.
 - Interface colors must keep passing the contrast tests in `test/accessibility.test.js`; every hex listed there must appear in `index.html`. Fish colors must stay distinguishable for color-blind players.
+- Tutorial and first-time hint text always uses the shared `tutor` style (see STYLE.md, "Tutorial text").
 - Math text must stay upright and plain (no italics) for readability.
 - Cosmetics and progression never change gameplay or depend on math performance.
 - Browser checks: the dev server is `fish-dev` in `.claude/launch.json`.

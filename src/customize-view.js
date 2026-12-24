@@ -35,9 +35,13 @@ export function customizeHtml({ look, stars, seenStars, tab, progress, unlockAll
     + `<p class="dress-stars"><span aria-hidden="true">\u2605</span> <b>${stars}</b> ${stars === 1 ? 'star' : 'stars'}</p>`
     + `<div class="xp-row"><div class="xpbar big" role="progressbar" aria-label="Experience toward the next star" aria-valuemin="0" aria-valuemax="${progress.need}" aria-valuenow="${progress.into}"><i style="width:${Math.round(progress.fraction * 100)}%"></i></div><span class="xp-text">${progress.into} / ${progress.need} XP</span></div>`
     + `<p class="note">${nextText}</p>`
-    + '<button type="button" class="secondary" data-action="random"><svg aria-hidden="true" width="22" height="22"><use href="#i-dice"/></svg> Surprise me!</button></div>';
+    + '</div>';
 
-  return `${preview}<div class="dress-main"><div role="tablist" class="tabs" aria-label="What to change">${tabButtons}</div>`
+  // The tabs, then a dice button (a random outfit) just after Colors, then Done at the end of the same row.
+  const row = `<div class="tabrow"><div role="tablist" class="tabs" aria-label="What to change">${tabButtons}</div>`
+    + '<button type="button" class="tab-dice" data-action="random" aria-label="Surprise me! Wear a random outfit" data-tip="Surprise me!"><svg aria-hidden="true" width="26" height="26"><use href="#i-dice"/></svg></button>'
+    + '<button type="button" id="customizeDone" class="done-btn">Done</button></div>';
+  return `${preview}<div class="dress-main">${row}`
     + `<div role="tabpanel" class="tab-panel" aria-label="${tabs.find((t) => t.id === tab)?.label ?? ''}">${tab === 'colors' ? colorsHtml(look) : itemsHtml(look, open, stars, seenStars, tab)}</div></div>`;
 }
 

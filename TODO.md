@@ -98,6 +98,8 @@ Build the layered character first; stars and unlocks sit on top of it.
 
 Pick the order after seeing the game on real screens; none of it blocks the stages above.
 
+**v0.11 polish pass (done):** matching caught/stars lozenge and menu button; a two-arrow Switch player icon; no more menu jerk (focus no longer scrolls the page); icons on Hear it and Let it go; the number, operation and answer light up while a question is read aloud; a Voice setting (best voice on the device by default, with a Test button); the player picker shows each character with rename, grade (scholar hat) and hold-to-delete buttons, and a 2 x 2 button grid; a grade sets that player's starting math level; one bobbing-bubble style for every tutorial text; the aquarium starts empty with a tutorial for adding fish, and the feeding hint disappears once a fish has eaten.
+
 - [ ] **Review the scene palette** (currently saturated; alternative: calmer water with matching outlines and light bands).
 - [ ] **Scene lighting layer:** depth tint that darkens and cools with depth, light rays, soft bloom, vignette, caustics near the surface.
 - [ ] **Fish renderer rework for richer art:** fish SVG text is rebuilt about 12 times a second per picture. Detailed fish need to be built once and animated by moving parts, or drawn on a canvas.
