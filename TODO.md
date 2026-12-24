@@ -74,10 +74,10 @@ Built and checked in emulated phone, landscape-phone and tablet windows; **still
 
 Do this before progression, so stars and cosmetics have somewhere to live.
 
-- [ ] **Three profiles**, each saving its own fish collection, progress and character look. Profile picker on the main menu; rename and reset per profile.
-- [ ] **Per-profile storage** with a migration that turns today's single save into profile 1.
-- [ ] **Parent-only areas** (settings and reset) kept separate from the child's profile picker.
-- [ ] **Progress and stats view** for parents and teachers: what a child struggles with, practice time. (Fuller data comes from Stage 8.)
+- [x] **Three profiles**, each saving its own settings, fish collection and practice stats (character look joins in Stage 6). Profile picker on the main menu and "Switch player" in the drawer; rename and reset per player in Settings.
+- [x] **Per-profile storage** (`src/profiles.js`, `src/storage.js`, key `fishGame.v2`) with a migration that turns the old single save into Player 1. The old save is left in place.
+- [x] **Parent-only areas:** Settings (with rename and reset) sit behind a grown-up question (a times table beyond a young child's reach). It is a speed bump, not security.
+- [x] **Progress and stats view** in Settings: time fishing, right and wrong per operation, the questions missed most. (Fuller data comes from Stage 8.)
 
 **Checkpoint:** three children share one device and each keeps their own collection.
 

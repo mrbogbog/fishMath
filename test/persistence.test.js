@@ -4,7 +4,8 @@ import roster from '../src/fish.json' with { type: 'json' };
 import presets from '../src/presets.js';
 import { DEFAULT_SETTINGS, sanitizeSettings, generatorSettings, shouldSuggestBreak, LEVELS, BREAK_OPTIONS } from '../src/settings.js';
 import { emptyCollection, sanitizeCollection, recordCatch, isNewSpecies, markAllSeen, totalCaught, collectionEntries } from '../src/collection.js';
-import { createStore, STORAGE_KEY, STORAGE_VERSION } from '../src/storage.js';
+import { createStore, STORAGE_KEY, STORAGE_VERSION, LEGACY_KEY } from '../src/storage.js';
+import { freshProfiles, updateProfile, sanitizeName, NAME_MAX, emptyStats, sanitizeStats, recordAnswer, addPlayTime, opSummary, topMissed, parentChallenge } from '../src/profiles.js';
 import { collectionHtml } from '../src/collection-view.js';
 import { createGenerator } from '../src/questions.js';
 import { createRng } from '../src/rng.js';
@@ -131,56 +132,140 @@ test('entries list every species, smallest first, with discovery state', () => {
 
 // --- storage ---
 
-test('with nothing saved, load gives defaults', () => {
+const LEGACY = (settings, collection) => JSON.stringify({ version: 1, settings, collection });
+
+test('with nothing saved, load gives three default profiles', () => {
   const state = createStore(fakeStorage()).load();
-  assert.deepEqual(state.settings, DEFAULT_SETTINGS);
-  assert.deepEqual(state.collection, emptyCollection());
+  assert.equal(state.activeId, 1);
+  assert.equal(state.profiles.length, 3);
+  assert.deepEqual(state.profiles.map((p) => p.name), ['Player 1', 'Player 2', 'Player 3']);
+  assert.deepEqual(state.profiles[0].settings, DEFAULT_SETTINGS);
+  assert.deepEqual(state.profiles[0].collection, emptyCollection());
 });
 
-test('what is saved is what comes back', () => {
+test('what is saved is what comes back, per profile', () => {
   const storage = fakeStorage();
   const store = createStore(storage, { validSpeciesIds: ids });
-  const settings = sanitizeSettings({ level: 'medium', operations: ['mul', 'div'], choices: 3, relaxed: true, assist: true, breakMinutes: 5 });
-  const collection = recordCatch(recordCatch(emptyCollection(), 'bass'), 'bass');
-  assert.equal(store.save({ settings, collection }), true);
+  const state = freshProfiles();
+  state.activeId = 2;
+  state.profiles[1] = { ...state.profiles[1], name: 'Maya', settings: sanitizeSettings({ level: 'medium', operations: ['mul', 'div'], choices: 3, relaxed: true }), collection: recordCatch(recordCatch(emptyCollection(), 'bass'), 'bass') };
+  state.profiles[2] = { ...state.profiles[2], stats: recordAnswer(emptyStats(), 'add', '3 + 4', false) };
+  assert.equal(store.save(state), true);
   assert.ok(STORAGE_KEY in storage.data);
-  const back = createStore(storage, { validSpeciesIds: ids }).load();
-  assert.deepEqual(back, { settings, collection });
+  assert.deepEqual(createStore(storage, { validSpeciesIds: ids }).load(), state);
 });
 
-test('corrupt, wrong-version, or hostile saved data falls back to defaults instead of crashing', () => {
-  for (const text of ['not json', '{', 'null', '42', JSON.stringify({ version: 999, settings: { level: 'hard' } }), JSON.stringify({ settings: { level: 'hard' } })]) {
+test('profiles keep their collections apart', () => {
+  const state = freshProfiles();
+  const next = updateProfile(state, 2, { collection: recordCatch(emptyCollection(), 'koi') });
+  assert.deepEqual(next.profiles[0].collection, emptyCollection());
+  assert.equal(next.profiles[1].collection.counts.koi, 1);
+  assert.deepEqual(next.profiles[2].collection, emptyCollection());
+});
+
+test('the old single-player save becomes profile 1 and is left in place', () => {
+  const collection = recordCatch(emptyCollection(), 'bass');
+  const storage = fakeStorage({ [LEGACY_KEY]: LEGACY({ level: 'hard', operations: ['mul'] }, collection) });
+  const state = createStore(storage, { validSpeciesIds: ids }).load();
+  assert.equal(state.profiles[0].settings.level, 'hard');
+  assert.deepEqual(state.profiles[0].collection, collection);
+  assert.equal(state.profiles[0].name, 'Player 1');
+  assert.deepEqual(state.profiles[1].collection, emptyCollection());
+  assert.ok(LEGACY_KEY in storage.data, 'old save untouched');
+});
+
+test('a profiles save wins over the old save', () => {
+  const storage = fakeStorage({ [LEGACY_KEY]: LEGACY({ level: 'hard' }, emptyCollection()) });
+  const store = createStore(storage);
+  store.save(freshProfiles());
+  assert.equal(store.load().profiles[0].settings.level, DEFAULT_SETTINGS.level);
+});
+
+test('corrupt, wrong-version, or hostile saved data falls back to fresh profiles instead of crashing', () => {
+  for (const text of ['not json', '{', 'null', '42', JSON.stringify({ version: 999, profiles: [] }), JSON.stringify({ profiles: [] })]) {
     const state = createStore(fakeStorage({ [STORAGE_KEY]: text })).load();
-    assert.deepEqual(state.settings, DEFAULT_SETTINGS, text);
-    assert.deepEqual(state.collection, emptyCollection(), text);
+    assert.deepEqual(state, freshProfiles(), text);
   }
 });
 
 test('valid version with damaged fields is repaired field by field', () => {
-  const text = JSON.stringify({ version: STORAGE_VERSION, settings: { level: 'hard', choices: 99 }, collection: { counts: { bass: 2, ghost: 5 }, unseen: [] } });
+  const text = JSON.stringify({
+    version: STORAGE_VERSION,
+    activeId: 9,
+    profiles: [{ name: '  <b>Sam</b>  ', settings: { level: 'hard', choices: 99 }, collection: { counts: { bass: 2, ghost: 5 }, unseen: [] }, stats: { playSeconds: -5, answers: { add: { right: 'x', wrong: 3 } }, missed: { '3 + 4': 2, junk: -1 } } }, 'garbage'],
+  });
   const state = createStore(fakeStorage({ [STORAGE_KEY]: text }), { validSpeciesIds: ids }).load();
-  assert.equal(state.settings.level, 'hard');
-  assert.equal(state.settings.choices, 'auto');
-  assert.deepEqual(state.collection.counts, { bass: 2 });
+  assert.equal(state.activeId, 1);
+  assert.equal(state.profiles.length, 3);
+  const p = state.profiles[0];
+  assert.equal(p.name, 'bSam/b');
+  assert.equal(p.settings.level, 'hard');
+  assert.equal(p.settings.choices, 'auto');
+  assert.deepEqual(p.collection.counts, { bass: 2 });
+  assert.deepEqual([p.stats.playSeconds, p.stats.answers.add], [0, { right: 0, wrong: 3 }]);
+  assert.deepEqual(p.stats.missed, { '3 + 4': 2 });
+  assert.equal(state.profiles[1].name, 'Player 2');
 });
 
 test('blocked, missing, or full storage never throws', () => {
   const throwing = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('full'); }, removeItem: () => { throw new Error('blocked'); } };
   const store = createStore(throwing);
-  assert.deepEqual(store.load().settings, DEFAULT_SETTINGS);
-  assert.equal(store.save({ settings: DEFAULT_SETTINGS, collection: emptyCollection() }), false);
+  assert.deepEqual(store.load(), freshProfiles());
+  assert.equal(store.save(freshProfiles()), false);
   assert.doesNotThrow(() => store.clear());
   const none = createStore(null);
-  assert.deepEqual(none.load().settings, DEFAULT_SETTINGS);
-  assert.equal(none.save({ settings: DEFAULT_SETTINGS, collection: emptyCollection() }), false);
+  assert.deepEqual(none.load(), freshProfiles());
+  assert.equal(none.save(freshProfiles()), false);
 });
 
-test('clear forgets the save', () => {
-  const storage = fakeStorage();
+test('clear forgets both saves', () => {
+  const storage = fakeStorage({ [LEGACY_KEY]: LEGACY({ level: 'hard' }, emptyCollection()) });
   const store = createStore(storage);
-  store.save({ settings: sanitizeSettings({ level: 'hard' }), collection: recordCatch(emptyCollection(), 'bass') });
+  store.save(updateProfile(freshProfiles(), 1, { collection: recordCatch(emptyCollection(), 'bass') }));
   store.clear();
-  assert.deepEqual(store.load().collection, emptyCollection());
+  assert.deepEqual(store.load(), freshProfiles());
+});
+
+// --- profiles ---
+
+test('names are cleaned and limited', () => {
+  assert.equal(sanitizeName('  Ava   Rose  ', 'x'), 'Ava Rose');
+  assert.equal(sanitizeName('', 'Player 2'), 'Player 2');
+  assert.equal(sanitizeName(42, 'Player 2'), 'Player 2');
+  assert.equal(sanitizeName('A'.repeat(40), 'x').length, NAME_MAX);
+  assert.ok(!/[<>&"]/.test(sanitizeName('<img src=x onerror="a&b">', 'x')));
+});
+
+test('answers are counted per operation and missed questions are remembered', () => {
+  let s = emptyStats();
+  s = recordAnswer(s, 'mul', '7 \u00d7 8', false);
+  s = recordAnswer(s, 'mul', '7 \u00d7 8', false);
+  s = recordAnswer(s, 'mul', '2 \u00d7 3', true);
+  s = recordAnswer(s, 'add', '1 + 2', false);
+  assert.deepEqual(s.answers.mul, { right: 1, wrong: 2 });
+  assert.deepEqual(topMissed(s, 1), [{ text: '7 \u00d7 8', times: 2 }]);
+  const mul = opSummary(s).find((o) => o.op === 'mul');
+  assert.equal(mul.percent, 33);
+  assert.equal(opSummary(s).find((o) => o.op === 'div').percent, null);
+  assert.equal(recordAnswer(s, 'bogus', 'x', false), s);
+  assert.equal(addPlayTime(s, 12.5).playSeconds, 12.5);
+});
+
+test('the missed-question list stays small', () => {
+  let s = emptyStats();
+  for (let i = 0; i < 200; i++) s = recordAnswer(s, 'add', `${i} + 1`, false);
+  assert.ok(Object.keys(s.missed).length <= 41);
+  assert.ok(Object.keys(sanitizeStats(s).missed).length <= 40);
+});
+
+test('the parent question is hard for small children and always has an answer', () => {
+  const rng = createRng(3);
+  for (let i = 0; i < 100; i++) {
+    const q = parentChallenge(rng);
+    const [a, b] = q.text.split(' \u00d7 ').map(Number);
+    assert.equal(q.answer, a * b);
+    assert.ok(q.answer >= 66);
+  }
 });
 
 // --- collection view ---
@@ -238,4 +323,23 @@ test('the fish size default is 60%, and sizes saved before that baseline are res
   assert.equal(DEFAULT_SETTINGS.fishScale, 0.6);
   assert.equal(sanitizeSettings({ fishScale: 0.75 }).fishScale, 0.6);
   assert.equal(sanitizeSettings({ fishScaleVersion: 2, fishScale: 0.75 }).fishScale, 0.75);
+});
+
+// --- progress view ---
+
+import { statsHtml, minutesText } from '../src/stats-view.js';
+
+test('the parents view is well formed, empty or full', () => {
+  assert.match(statsHtml(emptyStats()), /Nothing yet/);
+  let s = addPlayTime(emptyStats(), 125);
+  s = recordAnswer(recordAnswer(s, 'mul', '7 \u00d7 8', false), 'mul', '2 \u00d7 3', true);
+  const html = statsHtml(s);
+  assert.ok(!/NaN|undefined|Infinity/.test(html));
+  assert.match(html, /Multiplying/);
+  assert.match(html, /50%/);
+  assert.match(html, /7 \u00d7 8/);
+  assert.doesNotMatch(html, /Adding/, 'skills with no answers are left out');
+  assert.equal(minutesText(10), 'less than a minute');
+  assert.equal(minutesText(125), '2 minutes');
+  assert.equal(minutesText(3900), '1 h 5 min');
 });

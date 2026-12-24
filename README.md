@@ -64,7 +64,9 @@ Notes: all paths are relative, so the project sub-path works. `.nojekyll` stops 
 4. Reach the surface to catch the fish. If it gets away, it swims off and comes back later. **Let it go** ends a fight at any time with no penalty.
 5. Fish swim across the pond from one side to the other and leave. New ones arrive at random, about ten in view on average, and small fish are more common than large ones. There are no rounds. Catches go into the **Collection**.
 
-Settings (saved on the device): math level, operations, number of answer buttons, Relaxed Mode (the fish never pulls back), steering help, sound and volume, read-aloud, and how often to suggest a break.
+Three players share one device, each with their own settings, collection and progress. Pick one on the start screen, or use **Switch player** in the menu. Settings are behind a short grown-up question and also hold the player's name, a reset and a progress view.
+
+Settings (saved per player on the device): math level, operations, number of answer buttons, Relaxed Mode (the fish never pulls back), steering help, sound and volume, read-aloud, and how often to suggest a break.
 
 ## Touch and phones
 

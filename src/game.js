@@ -15,6 +15,8 @@ import { sanitizeSettings, generatorSettings, shouldSuggestBreak, LEVELS } from 
 import { recordCatch, markAllSeen, emptyCollection } from './collection.js';
 import { collectionHtml } from './collection-view.js';
 import { createStore } from './storage.js';
+import { addPlayTime, recordAnswer, sanitizeName, defaultName, emptyStats, parentChallenge, updateProfile } from './profiles.js';
+import { statsHtml } from './stats-view.js';
 import { createAudio } from './audio.js';
 import { createSpeaker, fullQuestionSpeech } from './speech.js';
 import { createRng } from './rng.js';
@@ -42,8 +44,12 @@ try {
   /* storage blocked: the game still works, it just will not remember anything */
 }
 const store = createStore(storage, { validSpeciesIds: roster.map((s) => s.id) });
-const saved = store.load();
-let settings = saved.settings;
+let state = store.load(); // { activeId, profiles: [3] }
+const startProfile = state.profiles.find((p) => p.id === state.activeId);
+let activeId = startProfile.id;
+let profileName = startProfile.name;
+let stats = startProfile.stats;
+let settings = startProfile.settings;
 
 // Fish size: scene.pxPerUnit is shared with the world, so changing it resizes every fish at once.
 const BASE_PX_PER_UNIT = scene.pxPerUnit;
@@ -57,8 +63,14 @@ function applyFishScale() {
   for (const entry of fishEls.values()) entry.key = ''; // redraw at the new size
 }
 applyFishScale();
-let collection = saved.collection;
-const persist = () => store.save({ settings, collection });
+let collection = startProfile.collection;
+/** Save everything: the active player's live data goes back into their profile first. */
+let unsavedSeconds = 0; // play time since the last save
+function persist() {
+  unsavedSeconds = 0;
+  state = updateProfile({ ...state, activeId }, activeId, { name: profileName, settings, collection, stats });
+  store.save(state);
+}
 
 // Sound and read-aloud. Both stay silent (and the game works fine) where the browser lacks them.
 const audio = createAudio({
@@ -120,7 +132,7 @@ function newWorld() {
 if (params.has('debug')) $('debugRow').hidden = false;
 
 // --- Screens ---
-const SCREEN_IDS = ['menu', 'settings', 'collection', 'break'];
+const SCREEN_IDS = ['menu', 'gate', 'settings', 'collection', 'break'];
 let screenBeforeSettings = null; // where "Done" returns to
 let focusReturn = null;
 function showScreen(name) {
@@ -131,6 +143,8 @@ function showScreen(name) {
     persist();
   }
   if (name === 'settings') syncSettingsForm();
+  if (name === 'menu') renderProfiles();
+  if (name === 'gate') startGate();
   screen = name;
   for (const id of SCREEN_IDS) $(`screen-${id}`).hidden = id !== name;
   // While a screen is open the rest of the page is inert, so keyboard focus and screen readers stay in the dialog.
@@ -149,6 +163,130 @@ function showScreen(name) {
 function closeScreen() {
   showScreen(null);
 }
+// --- Players ---
+function renderProfiles(editId = null) {
+  const list = $('profileList');
+  list.innerHTML = '';
+  for (const p of state.profiles) {
+    const live = p.id === activeId ? { ...p, name: profileName, collection } : p;
+    const fish = Object.keys(live.collection.counts).length;
+    const row = document.createElement('div');
+    row.className = 'prow';
+    if (p.id === editId) {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 12;
+      input.value = live.name;
+      input.autocomplete = 'off';
+      input.setAttribute('aria-label', `New name for ${live.name}`);
+      const save = document.createElement('button');
+      save.type = 'button';
+      save.className = 'pbtn';
+      save.textContent = 'Save';
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'pbtn secondary';
+      cancel.textContent = 'Cancel';
+      const commit = () => { renamePlayer(p.id, input.value); renderProfiles(); focusProfile(p.id, '.pencil'); };
+      save.addEventListener('click', commit);
+      cancel.addEventListener('click', () => { renderProfiles(); focusProfile(p.id, '.pencil'); });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); commit(); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel.click(); }
+      });
+      row.append(input, save, cancel);
+      list.append(row);
+      input.focus();
+      input.select();
+      continue;
+    }
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'profile secondary';
+    b.dataset.id = String(p.id);
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(p.id === activeId));
+    const name = document.createElement('span');
+    name.className = 'pname';
+    name.textContent = live.name;
+    const count = document.createElement('span');
+    count.className = 'pfish';
+    count.textContent = fish === 1 ? '1 kind of fish' : `${fish} kinds of fish`;
+    b.append(name, count);
+    b.addEventListener('click', () => {
+      switchProfile(p.id);
+      renderProfiles();
+      list.querySelector('[aria-checked="true"]')?.focus();
+    });
+    const pencil = document.createElement('button');
+    pencil.type = 'button';
+    pencil.className = 'pencil secondary';
+    pencil.dataset.id = String(p.id);
+    pencil.setAttribute('aria-label', `Rename ${live.name}`);
+    pencil.innerHTML = '<svg aria-hidden="true"><use href="#i-pencil"/></svg>';
+    pencil.addEventListener('click', () => renderProfiles(p.id));
+    row.append(b, pencil);
+    list.append(row);
+  }
+}
+function focusProfile(id, selector) {
+  $('profileList').querySelector(`${selector}[data-id="${id}"]`)?.focus();
+}
+
+/** Give a player a new name (cleaned up; blank falls back to "Player N"). */
+function renamePlayer(id, raw) {
+  const name = sanitizeName(raw, defaultName(id));
+  if (id === activeId) profileName = name;
+  else state = updateProfile(state, id, { name });
+  persist();
+}
+
+/** Make another player the active one: their settings, collection and stats replace the current ones. */
+function switchProfile(id) {
+  if (id === activeId) return;
+  persist();
+  const p = state.profiles.find((q) => q.id === id);
+  activeId = p.id;
+  profileName = p.name;
+  stats = p.stats;
+  collection = p.collection;
+  carriedMissed = [];
+  lastHeader = '';
+  playSeconds = 0;
+  applySettings(p.settings); // also saves, so the new active player is remembered
+  world = newWorld();
+}
+
+// Settings are for parents: a grown-up question stands in the way of small fingers.
+let gateChallenge = null;
+let gateFrom = null;
+function openSettingsGated() {
+  gateFrom = screen;
+  showScreen('gate');
+}
+function startGate() {
+  gateChallenge = parentChallenge(rng);
+  $('gateQuestion').textContent = gateChallenge.text;
+  $('gateAnswer').value = '';
+  $('gateError').textContent = '';
+}
+function cancelGate() {
+  if (gateFrom) showScreen(gateFrom);
+  else closeScreen();
+}
+$('gateCancel').addEventListener('click', cancelGate);
+$('gateForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (Number($('gateAnswer').value.trim()) === gateChallenge.answer) {
+    screenBeforeSettings = gateFrom;
+    showScreen('settings');
+  } else {
+    startGate();
+    $('gateError').textContent = 'Not quite. Try again.';
+    $('gateAnswer').focus();
+  }
+});
+
 function openFrom(name) {
   // Settings and collection can be opened from the menu or from the game; "Done" goes back to where it was opened.
   screenBeforeSettings = screen;
@@ -163,7 +301,8 @@ function backFromScreen() {
 
 $('menuPlay').addEventListener('click', closeScreen);
 $('menuCollection').addEventListener('click', () => openFrom('collection'));
-$('menuSettings').addEventListener('click', () => openFrom('settings'));
+$('chip').addEventListener('click', () => openFrom('collection'));
+$('menuSettings').addEventListener('click', openSettingsGated);
 
 // --- Side drawer menu (the button in the top right corner) ---
 let drawerOpen = false;
@@ -188,7 +327,8 @@ $('drawerHints').addEventListener('click', () => {
   setDrawer(false);
 });
 $('btnCollection').addEventListener('click', () => { setDrawer(false); openFrom('collection'); });
-$('btnSettings').addEventListener('click', () => { setDrawer(false); openFrom('settings'); });
+$('btnSettings').addEventListener('click', () => { setDrawer(false); openSettingsGated(); });
+$('drawerSwitch').addEventListener('click', () => { setDrawer(false); showScreen('menu'); });
 $('settingsDone').addEventListener('click', backFromScreen);
 $('collectionDone').addEventListener('click', backFromScreen);
 $('breakContinue').addEventListener('click', () => {
@@ -201,6 +341,7 @@ $('breakDone').addEventListener('click', () => {
 });
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && drawerOpen) setDrawer(false);
+  else if (e.key === 'Escape' && screen === 'gate') cancelGate();
   else if (e.key === 'Escape' && (screen === 'settings' || screen === 'collection')) backFromScreen();
 });
 
@@ -231,6 +372,9 @@ function syncSettingsForm() {
   $('fishScaleText').textContent = `${Math.round(settings.fishScale * 100)}%`;
   $('setReadAloud').checked = settings.readAloud;
   $('setReadAloud').disabled = !speaker.available;
+  $('setName').value = profileName;
+  $('settingsWho').textContent = `(${profileName})`;
+  $('statsBody').innerHTML = statsHtml(stats);
 }
 
 function applySettings(next) {
@@ -248,6 +392,13 @@ function applySettings(next) {
 
 $('screen-settings').addEventListener('change', (e) => {
   const t = e.target;
+  if (t.id === 'setName') {
+    profileName = sanitizeName(t.value, defaultName(activeId));
+    t.value = profileName;
+    $('settingsWho').textContent = `(${profileName})`;
+    persist();
+    return;
+  }
   if (t.name === 'level') applySettings({ ...settings, level: t.value });
   else if (t.classList.contains('set-op')) {
     const ops = [...document.querySelectorAll('.set-op:checked')].map((el) => el.value);
@@ -275,9 +426,12 @@ $('setVolume').addEventListener('input', (e) => {
 $('setVolume').addEventListener('change', () => audio.play('correct')); // a sample at the new volume
 
 $('resetProgress').addEventListener('click', () => {
-  if (!window.confirm('Forget every fish you have caught? Your settings stay.')) return;
+  if (!window.confirm(`Start ${profileName} over? Their fish collection and progress are erased. Their settings stay.`)) return;
   collection = emptyCollection();
+  stats = emptyStats();
+  carriedMissed = [];
   persist();
+  syncSettingsForm();
 });
 
 // --- Input ---
@@ -365,6 +519,11 @@ function answerWith(index) {
   if (!session) return;
   const before = session;
   session = chooseAnswer(session, index, generator);
+  const answered = session.stats.correct > before.stats.correct || session.stats.wrong > before.stats.wrong;
+  if (answered) {
+    stats = recordAnswer(stats, before.question.op, before.question.text, session.stats.correct > before.stats.correct);
+    persist();
+  }
   if (session.stats.correct > before.stats.correct) {
     audio.play('correct');
     const cheer = streakCheer(session.stats.streak);
@@ -678,6 +837,7 @@ let last = performance.now();
 // Browsers stop animation frames in a hidden tab, so a fight simply waits. Make sure nothing else carries on
 // (speech), and that the first frame after coming back does not count the time away.
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) persist(); // the play time since the last save
   if (document.hidden) speaker.cancel();
   else last = performance.now();
 });
@@ -724,6 +884,9 @@ function frame(now) {
         if (isSessionDone(session)) finishSession();
       }
       playSeconds += dt;
+      stats = addPlayTime(stats, dt);
+      unsavedSeconds += dt;
+      if (unsavedSeconds > 20) persist();
       const busy = Boolean(session) || world.hook.phase !== 'idle';
       if (shouldSuggestBreak({ playSeconds, breakMinutes: settings.breakMinutes, busy })) {
         $('breakText').textContent = `You have been fishing for about ${Math.round(playSeconds / 60)} minutes. Time to stretch and rest your eyes?`;

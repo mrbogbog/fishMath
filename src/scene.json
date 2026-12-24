@@ -6,9 +6,9 @@
   "waterMarginTop": 40,
   "waterMarginBottom": 50,
   "pxPerUnit": 0.8,
-  "fishCount": 10,
+  "fishCount": 15,
   "rarityWeights": { "common": 5, "uncommon": 3, "rare": 1 },
-  "sizeWeights": { "small": 4, "medium": 2, "large": 1 },
+  "sizeWeights": { "small": 6, "medium": 2, "large": 0.6 },
   "maxPerSpecies": { "common": 3, "uncommon": 2, "rare": 1 },
   "angler": { "scale": 0.45, "feetX": 190, "deckY": 114 },
   "hook": {

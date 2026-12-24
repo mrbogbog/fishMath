@@ -117,9 +117,10 @@
     button.big { font-size: 20px; padding: 12px 28px; border-radius: 14px; }
 
     /* Full-page screens: main menu, settings, collection, break reminder */
-    .screen { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(27, 11, 58, 0.85); overflow: auto; padding: 16px; box-sizing: border-box; }
+    .screen { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-start; justify-content: center; background: rgba(27, 11, 58, 0.85); overflow: auto; padding: 16px; box-sizing: border-box; }
     .screen[hidden] { display: none; }
-    .card { background: #2d1463; border: 2px solid #ffffff; border-radius: 18px; padding: 22px 28px; max-width: 760px; width: 100%; box-sizing: border-box; box-shadow: 0 8px 40px rgba(0,0,0,0.5); }
+    .card { background: #2d1463; border: 2px solid #ffffff; border-radius: 18px; padding: 22px 28px; max-width: 760px; width: 100%; box-sizing: border-box; box-shadow: 0 8px 40px rgba(0,0,0,0.5); margin: auto; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+    .card > h1:first-child, .card > h2:first-child { position: sticky; top: -22px; z-index: 2; background: #2d1463; margin: -22px -28px 10px; padding: 18px 28px 8px; }
     .card h1, .card h2 { margin: 0 0 8px; }
     .card h1 { font-size: 34px; }
     .card .tagline { margin: 0 0 18px; color: #d7c6ff; }
@@ -167,9 +168,29 @@
     }
 
 
+    .who { margin: 0 0 6px; font-weight: 800; color: #ffe14d; }
+    .profiles { display: flex; flex-direction: column; gap: 8px; }
+    .profile { display: flex; align-items: center; gap: 10px; text-align: left; background: #1b0b3a; color: #ffffff; border-color: #d7c6ff; min-height: 52px; }
+    .profile[aria-checked="true"] { background: #ffe14d; color: #1b0b3a; border-color: #ffffff; }
+    .profile .pname { font-weight: 900; font-size: 18px; }
+    .prow { display: flex; gap: 8px; align-items: stretch; }
+    .prow .profile { flex: 1 1 auto; min-width: 0; }
+    .prow .pencil { flex: none; width: 52px; padding: 0; display: grid; place-items: center; }
+    .prow .pencil svg { width: 24px; height: 24px; }
+    .prow input { flex: 1 1 auto; min-width: 0; font: inherit; font-weight: 900; font-size: 18px; padding: 4px 10px; border-radius: 10px; border: 3px solid #ffe14d; min-height: 52px; }
+    .prow .pbtn { flex: none; min-width: 52px; padding: 0 10px; }
+    .profile .pfish { margin-left: auto; font-size: 13px; opacity: 0.85; }
+    .gate-q { font-size: 24px; font-weight: 900; }
+    .gate-q input { font: inherit; width: 4.5em; padding: 4px 8px; border-radius: 10px; border: 3px solid #ffffff; min-height: 44px; }
+    .gate-error { min-height: 1.4em; color: #ffe14d; margin: 0; }
+    #setName { font: inherit; padding: 4px 8px; border-radius: 10px; border: 3px solid #ffffff; min-height: 44px; width: 11em; }
+    table.stats { border-collapse: collapse; margin: 6px 0; }
+    table.stats th, table.stats td { padding: 3px 12px 3px 0; text-align: left; }
+    table.stats th { color: #d7c6ff; font-weight: 600; }
+
     /* Whole window is the pond: a corner menu button, a caught counter, a hint pill, and a side drawer. */
     #stage > .float { position: absolute; z-index: 6; }
-    #chip { left: max(10px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); display: flex; gap: 6px; align-items: center; min-height: 36px; padding: 2px 12px; background: #2d1463; border: 3px solid #ffffff; border-radius: 14px; box-shadow: 0 3px 0 #0d0520; font-weight: 800; font-size: 15px; max-width: calc(100% - 90px); }
+    #chip { font-family: inherit; color: #ffffff; cursor: pointer; left: max(10px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); display: flex; gap: 6px; align-items: center; min-height: 36px; padding: 2px 12px; background: #2d1463; border: 3px solid #ffffff; border-radius: 14px; box-shadow: 0 3px 0 #0d0520; font-weight: 800; font-size: 15px; max-width: calc(100% - 90px); }
     #chip b { color: #ffe14d; }
     #hintPill { left: 50%; width: max-content; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: calc(100% - 24px); padding: 4px 16px; background: rgba(27, 11, 58, 0.88); border: 3px solid #ffffff; border-radius: 16px; font-weight: 800; font-size: 15px; text-align: center; pointer-events: none; }
     #hintPill:empty { display: none; }
@@ -224,6 +245,7 @@
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z" fill="#ffe14d" stroke="#1b2a35" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 6l4 4" stroke="#1b2a35" stroke-width="1.6"/></symbol>
     <symbol id="i-bars" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" fill="none"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" fill="none"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor" stroke="#1b2a35" stroke-width="1.6" stroke-linejoin="round"/></symbol>
@@ -234,7 +256,7 @@
   </defs></svg>
   <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
   <div id="stage">
-    <div id="chip" class="float" aria-live="polite"><svg width="20" height="20" aria-hidden="true"><use href="#i-fish"/></svg><span id="caught">Caught <b>0</b></span></div>
+    <button type="button" id="chip" class="float" aria-live="polite" aria-label="Caught fish. Open the collection"><svg width="20" height="20" aria-hidden="true"><use href="#i-fish"/></svg><span id="caught">Caught <b>0</b></span></button>
     <div id="hintPill" class="float" role="status"><span id="statusText"></span></div>
     <button type="button" id="btnMenu" class="float" aria-label="Menu" aria-expanded="false" aria-controls="drawer"><svg class="bars" aria-hidden="true"><use href="#i-bars"/></svg><svg class="x" aria-hidden="true"><use href="#i-x"/></svg></button>
     <div id="dim" hidden></div>
@@ -242,6 +264,7 @@
       <h2>Menu</h2>
       <button type="button" class="mi play" id="drawerPlay"><svg aria-hidden="true"><use href="#i-play"/></svg><span>Play on</span></button>
       <button type="button" class="mi" id="btnCollection"><svg aria-hidden="true"><use href="#i-fish"/></svg><span>Collection</span> <span id="newBadge" class="badge" hidden>0</span></button>
+      <button type="button" class="mi" id="drawerSwitch"><svg aria-hidden="true"><use href="#i-fish"/></svg><span>Switch player</span></button>
       <button type="button" class="mi" id="btnSettings"><svg aria-hidden="true"><use href="#i-sliders"/></svg><span>Settings</span></button>
       <button type="button" class="mi" id="drawerSound" aria-pressed="true"><svg aria-hidden="true"><use href="#i-sound"/></svg><span>Sound</span><span class="state" id="soundState">On</span></button>
       <button type="button" class="mi" id="drawerHints"><svg aria-hidden="true"><use href="#i-hint"/></svg><span>Hints</span></button>
@@ -286,18 +309,37 @@
     <div class="card menu-card">
       <h1 id="menuTitle">Fishing Math Game</h1>
       <p class="tagline">Catch fish by solving math!</p>
+      <p class="who" id="whoLabel">Who is fishing?</p>
+      <div class="profiles" id="profileList" role="radiogroup" aria-labelledby="whoLabel"></div>
       <div class="actions">
         <button type="button" class="big" id="menuPlay">Play</button>
         <button type="button" class="secondary" id="menuCollection">Collection</button>
-        <button type="button" class="secondary" id="menuSettings">Settings</button>
+        <button type="button" class="secondary" id="menuSettings">Settings (for parents)</button>
       </div>
     </div>
   </section>
 
+  <section class="screen" role="dialog" aria-modal="true" id="screen-gate" hidden aria-labelledby="gateTitle">
+    <form class="card menu-card" id="gateForm">
+      <h2 id="gateTitle">For parents</h2>
+      <p class="tagline">Settings are for grown-ups. Please solve this to continue.</p>
+      <p class="gate-q"><label for="gateAnswer"><span id="gateQuestion"></span> =</label> <input id="gateAnswer" type="text" inputmode="numeric" autocomplete="off" aria-describedby="gateError"></p>
+      <p id="gateError" class="gate-error" role="alert"></p>
+      <div class="actions">
+        <button type="submit" class="big">Continue</button>
+        <button type="button" class="secondary" id="gateCancel">Back</button>
+      </div>
+    </form>
+  </section>
+
   <section class="screen" role="dialog" aria-modal="true" id="screen-settings" hidden aria-labelledby="settingsTitle">
     <div class="card">
-      <h2 id="settingsTitle">Settings</h2>
+      <h2 id="settingsTitle">Settings <span id="settingsWho"></span></h2>
       <p class="note">For parents and teachers. Changes are saved on this device and apply to the next fish.</p>
+      <fieldset class="group"><legend>Player</legend>
+        <label class="opt">Name <input type="text" id="setName" maxlength="12" autocomplete="off" aria-label="Player name"></label>
+        <p class="note" id="playerNote">These settings and the collection belong to this player.</p>
+      </fieldset>
       <fieldset class="group" id="levelGroup"><legend>Math level</legend></fieldset>
       <fieldset class="group"><legend>Operations</legend>
         <div class="inline-opts">
@@ -336,9 +378,12 @@
           </select>
         </label>
       </fieldset>
+      <fieldset class="group"><legend>Progress</legend>
+        <div id="statsBody"></div>
+      </fieldset>
       <div class="actions">
         <button type="button" id="settingsDone">Done</button>
-        <button type="button" class="danger" id="resetProgress">Reset collection...</button>
+        <button type="button" class="danger" id="resetProgress">Reset this player...</button>
       </div>
     </div>
   </section>
