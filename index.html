@@ -137,6 +137,45 @@
     .danger { background: #c0392b; color: #ffffff; }
     .danger:hover { background: #d9503f; }
 
+    /* Aquarium */
+    .aq { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 14px; align-items: start; }
+    .aq-left { min-width: 0; }
+    .aq-lower { grid-column: 1 / -1; min-width: 0; }
+    .tank { position: relative; aspect-ratio: 8 / 5; overflow: hidden; background: #2b7bff; border: 4px solid #ffffff; outline: 3px solid #1b2a35; border-radius: 16px; box-shadow: 0 6px 0 #0d0520; cursor: pointer; touch-action: manipulation; }
+    .tank:focus-visible { outline: 4px solid #ffe14d; }
+    #tankScene, #tankScene svg { position: absolute; inset: 0; display: block; }
+    #tankFish { position: absolute; inset: 0; pointer-events: none; }
+    .tank-fish { position: absolute; left: 0; top: 0; will-change: transform; }
+    .tank-fish svg { display: block; width: 100%; height: 100%; }
+    .food { position: absolute; left: 0; top: 0; width: 7px; height: 7px; border-radius: 50%; background: #ffb347; border: 1.5px solid #1b2a35; }
+    .aq-hint { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; }
+    .aq-slots { background: #3a1a7c; border: 3px solid #d7c6ff; border-radius: 14px; padding: 10px 12px; }
+    .aq-slots-head { display: flex; align-items: center; gap: 6px; font-weight: 800; }
+    .aq-slots-head b { margin-left: auto; color: #ffe14d; font-size: 18px; }
+    .pips { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+    .pip { width: 16px; height: 16px; border-radius: 50%; border: 3px solid #d7c6ff; background: #1b0b3a; }
+    .pip.full { background: #2ee6c5; border-color: #ffffff; }
+    .pip.next { border-style: dashed; border-color: #ffe14d; }
+    .pip-more { font-weight: 900; color: #ffe14d; }
+    .aq-slots .note { margin: 6px 0 0; font-size: 13.5px; }
+    .aq-side { min-width: 0; }
+    .aq-sliders { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 12px; }
+    .aq-slider { background: #3a1a7c; border: 3px solid #d7c6ff; border-radius: 14px; padding: 8px 10px; }
+    .aq-slider label { display: flex; justify-content: space-between; font-weight: 800; }
+    .aq-slider output { color: #ffe14d; }
+    .sl-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+    .sl-row input[type="range"] { flex: 1; width: 0; min-width: 0; min-height: 44px; accent-color: #ffe14d; cursor: pointer; }
+    .sl-btn { flex: none; width: 44px; min-height: 44px; padding: 0; font-size: 26px; line-height: 1; border-radius: 50%; background: #ff3d81; color: #1b0b3a; border: 3px solid #ffffff; box-shadow: 0 3px 0 #0d0520; }
+    .fish-grid { max-height: 38vh; }
+    .fcard { background: #3a1a7c; border: 3px solid #ffffff; border-radius: 14px; padding: 8px; text-align: center; }
+    .fcard.on { box-shadow: 0 0 0 3px #ffe14d; }
+    .counter { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 6px; }
+    .ct-btn { width: 44px; min-height: 44px; padding: 0; font-size: 24px; line-height: 1; border-radius: 50%; background: #ff3d81; color: #1b0b3a; border: 3px solid #ffffff; box-shadow: 0 3px 0 #0d0520; }
+    .ct-btn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+    .ct-num { min-width: 1.6em; font-size: 22px; font-weight: 900; color: #ffe14d; }
+    .unlock-art.water svg { background: transparent; }
+    @media (max-width: 760px) { .aq { grid-template-columns: 1fr; } }
+
     /* Collection */
     .coll-summary { margin: 0 0 12px; color: #d7c6ff; }
     .coll-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; max-height: 58vh; overflow: auto; padding: 2px; }
@@ -348,7 +387,7 @@
   </defs></svg>
   <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
   <div id="stage">
-    <button type="button" id="chip" class="float" aria-live="polite" aria-label="Caught fish. Open the collection"><svg width="20" height="20" aria-hidden="true"><use href="#i-fish"/></svg><span id="caught">Caught <b>0</b></span><span id="starsChip" aria-hidden="true">★ <b>0</b></span><span class="xpbar" aria-hidden="true"><i id="xpFill"></i></span></button>
+    <button type="button" id="chip" class="float" aria-live="polite" aria-label="Caught fish. Open the aquarium"><svg width="20" height="20" aria-hidden="true"><use href="#i-fish"/></svg><span id="caught">Caught <b>0</b></span><span id="starsChip" aria-hidden="true">★ <b>0</b></span><span class="xpbar" aria-hidden="true"><i id="xpFill"></i></span></button>
     <div id="starTip" class="float" role="region" aria-label="About stars and Dress up" hidden>
       <h2><svg class="tip-ico" aria-hidden="true"><use href="#i-star"/></svg> Every fish earns experience!</h2>
       <p>Fill the little bar next to your stars to level up. New stars unlock hats, hair, coats, boots and rods in <b>Dress up</b>. You can also tap your angler any time.</p>
@@ -364,7 +403,7 @@
     <nav id="drawer" aria-label="Menu">
       <h2>Menu</h2>
       <button type="button" class="mi play" id="drawerPlay"><svg aria-hidden="true"><use href="#i-play"/></svg><span>Play on</span></button>
-      <button type="button" class="mi" id="btnCollection"><svg aria-hidden="true"><use href="#i-fish"/></svg><span>Collection</span> <span id="newBadge" class="badge" hidden>0</span></button>
+      <button type="button" class="mi" id="btnCollection"><svg aria-hidden="true"><use href="#i-fish"/></svg><span>Aquarium</span> <span id="newBadge" class="badge" hidden>0</span></button>
       <button type="button" class="mi" id="btnDress"><svg aria-hidden="true"><use href="#i-hat"/></svg><span>Dress up</span> <span id="dressBadge" class="badge" hidden>0</span></button>
       <button type="button" class="mi" id="drawerSwitch"><svg aria-hidden="true"><use href="#i-fish"/></svg><span>Switch player</span></button>
       <button type="button" class="mi" id="btnSettings"><svg aria-hidden="true"><use href="#i-sliders"/></svg><span>Settings</span></button>
@@ -415,7 +454,7 @@
       <div class="profiles" id="profileList" role="radiogroup" aria-labelledby="whoLabel"></div>
       <div class="actions">
         <button type="button" class="big" id="menuPlay"><svg class="mi-ico" aria-hidden="true"><use href="#i-play"/></svg><span>Play</span></button>
-        <button type="button" class="secondary" id="menuCollection"><svg class="mi-ico" aria-hidden="true"><use href="#i-fish"/></svg><span>Collection</span></button>
+        <button type="button" class="secondary" id="menuCollection"><svg class="mi-ico" aria-hidden="true"><use href="#i-fish"/></svg><span>Aquarium</span></button>
         <button type="button" class="secondary" id="menuDress"><svg class="mi-ico" aria-hidden="true"><use href="#i-hat"/></svg><span>Dress up</span></button>
         <button type="button" class="secondary" id="menuSettings"><svg class="mi-ico" aria-hidden="true"><use href="#i-sliders"/></svg><span>Settings (for parents)</span></button>
       </div>
@@ -492,11 +531,11 @@
     </div>
   </section>
 
-  <section class="screen" role="dialog" aria-modal="true" id="screen-collection" hidden aria-labelledby="collectionTitle">
-    <div class="card">
-      <h2 id="collectionTitle">Fish collection</h2>
-      <div id="collectionBody"></div>
-      <div class="actions"><button type="button" id="collectionDone">Back to fishing</button></div>
+  <section class="screen" role="dialog" aria-modal="true" id="screen-aquarium" hidden aria-labelledby="aquariumTitle">
+    <div class="card wide">
+      <h2 id="aquariumTitle">Aquarium</h2>
+      <div id="aquariumBody"></div>
+      <div class="actions"><button type="button" id="aquariumDone">Back to fishing</button></div>
     </div>
   </section>
 

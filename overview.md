@@ -312,4 +312,5 @@ Nothing may change hook radius, drain rate, or any mechanic.
 | Per-child data | None; single account, no tracking |
 | Location unlock thresholds | All unlocked for now |
 | Image assets | Procedural fish and backgrounds generated in code |
+| Aquarium | Replaces the collection screen (the collection is a tab). Caught fish swim in a per-player tank: 3 slots plus one per 3 star levels (max 30), counts per species, size and speed 50 to 300%, turn at walls, click to feed. Tank cosmetics (sand, bubbler, decorations, plants) use the same star curve as outfits. |
 | Cosmetics and stars | Catches give experience by fish size (small 1, medium 2, large 3; 9 experience = 1 star level), never from math accuracy. Star levels unlock 75 angler items: 5 slots (hair, hat, coat, boots with pants, pole) x 15, three free each. Item colors are fixed; only skin, hair and eyes are recolorable. Experience and stars are derived from the collection. A parent setting unlocks everything. |

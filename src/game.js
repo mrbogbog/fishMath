@@ -13,7 +13,8 @@ import { cameraTarget, fullView, easeCamera, viewBoxAttr, playRange, playBounds,
 const FINGER_LIFT_PX = 70;
 import { sanitizeSettings, generatorSettings, shouldSuggestBreak, LEVELS } from './settings.js';
 import { recordCatch, markAllSeen, emptyCollection } from './collection.js';
-import { collectionHtml } from './collection-view.js';
+import { aquariumShellHtml, slotsHtml, slidersHtml, aquariumTabsHtml, aquariumPanelHtml, tankSceneSvg, tankItemSvg } from './aquarium-view.js';
+import { TANK_W, fitTank, setFishCount, equipTank, setTankScale, tankSlots, slotProgress, fishInTank, tankUnlocked, createTankFish, stepTank, stepFood, dropFood, tankFishBox, TANK_PX_PER_UNIT } from './aquarium.js';
 import { createStore } from './storage.js';
 import { addPlayTime, recordAnswer, sanitizeName, defaultName, emptyStats, parentChallenge, updateProfile, defaultProfile } from './profiles.js';
 import { statsHtml } from './stats-view.js';
@@ -76,6 +77,8 @@ const currentStars = () => currentProgress().stars;
 const unlockLevel = () => (settings.unlockAll ? EVERYTHING : currentStars()); // a parent can unlock everything
 let look = fitLook(startProfile.look, unlockLevel());
 let seenStars = startProfile.seenStars; // stars when the dress-up screen was last closed, to flag new items
+const tankRules = () => ({ collection, stars: unlockLevel(), slots: tankSlots(unlockLevel()) });
+let tank = fitTank(startProfile.tank, tankRules()); // the aquarium: which fish swim in it and how it looks
 const drawAngler = () => {
   $('angler').innerHTML = anglerSvg(scene, look);
 };
@@ -84,7 +87,7 @@ drawAngler();
 let unsavedSeconds = 0; // play time since the last save
 function persist() {
   unsavedSeconds = 0;
-  state = updateProfile({ ...state, activeId }, activeId, { name: profileName, settings, collection, stats, look, seenStars });
+  state = updateProfile({ ...state, activeId }, activeId, { name: profileName, settings, collection, stats, look, seenStars, tank });
   store.save(state);
 }
 
@@ -139,7 +142,7 @@ let generator = null;
 let sessionCount = 0; // gives each fight a stable id (the session object itself is replaced every frame)
 let view = fullView(scene, aspect);
 let playSeconds = 0; // active play time since the last break suggestion
-let screen = 'menu'; // which screen is open: 'menu' | 'settings' | 'collection' | 'break' | null
+let screen = 'menu'; // which screen is open: 'menu' | 'settings' | 'aquarium' | 'break' | null
 
 function newWorld() {
   return createWorld({ roster, scene, rng, assist: settings.assist });
@@ -148,7 +151,7 @@ function newWorld() {
 if (params.has('debug')) $('debugRow').hidden = false;
 
 // --- Screens ---
-const SCREEN_IDS = ['menu', 'gate', 'settings', 'collection', 'customize', 'howto', 'break'];
+const SCREEN_IDS = ['menu', 'gate', 'settings', 'aquarium', 'customize', 'howto', 'break'];
 let screenBeforeSettings = null; // where "Done" returns to
 let focusReturn = null;
 function showScreen(name) {
@@ -159,11 +162,7 @@ function showScreen(name) {
   }
   if (name === 'customize') renderCustomize();
   if (name === 'howto') renderHowTo(0);
-  if (name === 'collection') {
-    $('collectionBody').innerHTML = collectionHtml(collection, roster);
-    collection = markAllSeen(collection);
-    persist();
-  }
+  if (name === 'aquarium') renderAquarium();
   if (name === 'settings') syncSettingsForm();
   if (name === 'menu') renderProfiles();
   if (name === 'gate') startGate();
@@ -280,11 +279,13 @@ function loadProfile(p) {
   collection = p.collection;
   look = p.look;
   seenStars = p.seenStars;
+  tank = p.tank;
   carriedMissed = [];
   lastHeader = '';
   playSeconds = 0;
   applySettings(p.settings); // also saves, so the new active player is remembered
   look = fitLook(look, unlockLevel());
+  tank = fitTank(tank, tankRules());
   drawAngler();
   persist();
   world = newWorld();
@@ -389,6 +390,183 @@ $('customizeBody').addEventListener('keydown', (e) => {
   renderCustomize(`.tab[data-tab="${dressTab}"]`);
 });
 
+// --- Aquarium: caught fish swim in a tank you can decorate ---
+let aqTab = 'fish';
+let tankFish = []; // the swimmers (see aquarium.js)
+let tankFood = [];
+let tankUid = 0;
+let tankFoodId = 0;
+let tankLoop = 0;
+let tankLast = 0;
+const tankEls = new Map();
+const foodEls = new Map();
+const speciesOf = () => world.speciesById;
+function openAquarium(tab = 'fish') {
+  aqTab = tab;
+  openFrom('aquarium');
+}
+function renderAqSlots() {
+  const stars = unlockLevel();
+  $('aqSlots').innerHTML = slotsHtml({ used: fishInTank(tank), progress: slotProgress(stars, settings.unlockAll ? 0 : currentProgress().fraction) });
+}
+function renderAqPanel(focus = null) {
+  $('aqTabs').innerHTML = aquariumTabsHtml(aqTab);
+  const stars = unlockLevel();
+  $('aqPanel').innerHTML = aquariumPanelHtml({ tab: aqTab, tank, collection, roster, stars: currentStars(), open: stars, slots: tankSlots(stars) });
+  if (aqTab === 'collection' && collection.unseen.length) {
+    collection = markAllSeen(collection);
+    persist();
+  }
+  if (focus) $('aquariumBody').querySelector(focus)?.focus();
+}
+/** Make the swimmers match the fish counts: keep the ones already swimming, add or remove the rest. */
+function syncTankFish() {
+  const keep = [];
+  const seen = {};
+  for (const f of tankFish) {
+    seen[f.speciesId] = (seen[f.speciesId] ?? 0) + 1;
+    if (seen[f.speciesId] <= (tank.fish[f.speciesId] ?? 0)) keep.push(f);
+  }
+  const missing = {};
+  for (const [id, n] of Object.entries(tank.fish)) if (n > (seen[id] ?? 0) && n - Math.min(seen[id] ?? 0, n) > 0) missing[id] = n - Math.min(seen[id] ?? 0, n);
+  const added = createTankFish({ ...tank, fish: missing }, speciesOf(), rng).map((f) => ({ ...f, uid: ++tankUid }));
+  tankFish = [...keep, ...added];
+  for (const [uid, el] of tankEls) {
+    if (!tankFish.some((f) => f.uid === uid)) {
+      el.remove();
+      tankEls.delete(uid);
+    }
+  }
+}
+function renderAquarium() {
+  tank = fitTank(tank, tankRules());
+  $('aquariumBody').innerHTML = aquariumShellHtml();
+  $('aqSide').innerHTML = `<div id="aqSlots"></div>${slidersHtml(tank)}`;
+  $('tankScene').innerHTML = tankSceneSvg(tank.items);
+  if (reduceMotion()) $('tankScene').querySelector('svg')?.pauseAnimations?.();
+  tankEls.clear();
+  foodEls.clear();
+  tankFish = [];
+  tankFood = [];
+  renderAqSlots();
+  renderAqPanel();
+  syncTankFish();
+  cancelAnimationFrame(tankLoop);
+  tankLast = 0;
+  tankLoop = requestAnimationFrame(tankFrame);
+}
+function paintTank() {
+  const tankEl = $('tank');
+  if (!tankEl) return;
+  const k = tankEl.clientWidth / TANK_W;
+  const layer = $('tankFish');
+  for (const f of tankFish) {
+    const species = speciesOf()[f.speciesId];
+    let el = tankEls.get(f.uid);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'tank-fish';
+      el.innerHTML = fishStyledSvg(species, 'arcade', { pxPerUnit: TANK_PX_PER_UNIT });
+      el.setAttribute('aria-hidden', 'true');
+      layer.append(el);
+      tankEls.set(f.uid, el);
+    }
+    const { w, h } = tankFishBox(species, tank.size);
+    el.style.width = `${w * k}px`;
+    el.style.height = `${h * k}px`;
+    el.style.transform = `translate(${(f.x - w / 2) * k}px, ${(f.y - h / 2) * k}px) scaleX(${f.dir < 0 ? -1 : 1})`;
+  }
+  for (const p of tankFood) {
+    let el = foodEls.get(p.id);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'food';
+      layer.append(el);
+      foodEls.set(p.id, el);
+    }
+    el.style.transform = `translate(${p.x * k - 3}px, ${p.y * k - 3}px)`;
+  }
+  for (const [id, el] of foodEls) {
+    if (!tankFood.some((p) => p.id === id)) {
+      el.remove();
+      foodEls.delete(id);
+    }
+  }
+}
+function tankFrame(ts) {
+  if (screen !== 'aquarium') return;
+  const dt = tankLast ? Math.min(0.05, (ts - tankLast) / 1000) : 0;
+  tankLast = ts;
+  tankFood = stepFood(tankFood, dt);
+  const next = stepTank(tankFish, speciesOf(), { rng, sizePercent: tank.size, speedPercent: tank.speed, food: tankFood }, dt);
+  tankFish = next.fish;
+  tankFood = next.food;
+  paintTank();
+  tankLoop = requestAnimationFrame(tankFrame);
+}
+function dropTankFood(x) {
+  tankFood = dropFood(tankFood, x, ++tankFoodId);
+  audio.play('click');
+}
+function setScaleControl(key, value) {
+  tank = setTankScale(tank, key, value);
+  $(`aq-${key}`).value = tank[key];
+  $(`aq-${key}-out`).textContent = `${tank[key]}%`;
+}
+$('aquariumBody').addEventListener('click', (e) => {
+  const tab = e.target.closest('.tab');
+  const tile = e.target.closest('.tile');
+  const counter = e.target.closest('.ct-btn');
+  const slide = e.target.closest('.sl-btn');
+  const tankEl = e.target.closest('#tank');
+  if (tab) {
+    aqTab = tab.dataset.tab;
+    renderAqPanel(`.tab[data-tab="${aqTab}"]`);
+  } else if (counter) {
+    const id = counter.dataset.fish;
+    const now = tank.fish[id] ?? 0;
+    tank = setFishCount(tank, id, now + Number(counter.dataset.dir), tankRules());
+    persist();
+    syncTankFish();
+    renderAqSlots();
+    renderAqPanel(`.ct-btn[data-fish="${id}"][data-dir="${counter.dataset.dir}"]:not([disabled]), .ct-btn[data-fish="${id}"]:not([disabled])`);
+    audio.play('click');
+  } else if (tile) {
+    if (tile.getAttribute('aria-disabled') === 'true') return; // still locked
+    tank = equipTank(tank, tile.dataset.tankSlot, tile.dataset.item || null, unlockLevel());
+    persist();
+    $('tankScene').innerHTML = tankSceneSvg(tank.items);
+    audio.play('click');
+    renderAqPanel(`.tile[data-tank-slot="${tile.dataset.tankSlot}"][data-item="${tile.dataset.item}"]`);
+  } else if (slide) {
+    const input = $(`aq-${slide.dataset.slider}`);
+    setScaleControl(slide.dataset.slider, Number(input.value) + Number(slide.dataset.dir) * 25);
+    persist();
+  } else if (tankEl) {
+    const r = tankEl.getBoundingClientRect();
+    dropTankFood(((e.clientX - r.left) / r.width) * TANK_W);
+  }
+});
+$('aquariumBody').addEventListener('input', (e) => {
+  const input = e.target.closest?.('input[data-key]');
+  if (input) setScaleControl(input.dataset.key, Number(input.value));
+});
+$('aquariumBody').addEventListener('change', (e) => {
+  if (e.target.closest?.('input[data-key]')) persist();
+});
+$('aquariumBody').addEventListener('keydown', (e) => {
+  const tab = e.target.closest?.('.tab');
+  if (tab && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+    const tabs = [...$('aquariumBody').querySelectorAll('.tab')];
+    aqTab = tabs[(tabs.indexOf(tab) + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length].dataset.tab;
+    e.preventDefault();
+    renderAqPanel(`.tab[data-tab="${aqTab}"]`);
+  } else if (e.target.id === 'tank' && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    dropTankFood(TANK_W * (0.15 + rng() * 0.7)); // keyboard players drop food somewhere along the top
+  }
+});
+
 // Settings are for parents: a grown-up question stands in the way of small fingers.
 let gateChallenge = null;
 let gateFrom = null;
@@ -439,9 +617,9 @@ $('screen-menu').addEventListener('click', (e) => {
   if (e.target === $('screen-menu') && pressedBackdrop) closeScreen();
   pressedBackdrop = false;
 });
-$('menuCollection').addEventListener('click', () => openFrom('collection'));
+$('menuCollection').addEventListener('click', () => openAquarium());
 $('menuDress').addEventListener('click', () => openFrom('customize'));
-$('chip').addEventListener('click', () => openFrom('collection'));
+$('chip').addEventListener('click', () => openAquarium('collection'));
 $('menuSettings').addEventListener('click', openSettingsGated);
 
 // --- How to play: the whole tutorial, step by step ---
@@ -486,12 +664,12 @@ $('drawerHints').addEventListener('click', () => {
   setDrawer(false);
   openFrom('howto');
 });
-$('btnCollection').addEventListener('click', () => { setDrawer(false); openFrom('collection'); });
+$('btnCollection').addEventListener('click', () => { setDrawer(false); openAquarium(); });
 $('btnDress').addEventListener('click', () => { setDrawer(false); openFrom('customize'); });
 $('btnSettings').addEventListener('click', () => { setDrawer(false); openSettingsGated(); });
 $('drawerSwitch').addEventListener('click', () => { setDrawer(false); showScreen('menu'); });
 $('settingsDone').addEventListener('click', backFromScreen);
-$('collectionDone').addEventListener('click', backFromScreen);
+$('aquariumDone').addEventListener('click', backFromScreen);
 $('customizeDone').addEventListener('click', backFromScreen);
 $('breakContinue').addEventListener('click', () => {
   playSeconds = 0;
@@ -504,7 +682,7 @@ $('breakDone').addEventListener('click', () => {
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && drawerOpen) setDrawer(false);
   else if (e.key === 'Escape' && screen === 'gate') cancelGate();
-  else if (e.key === 'Escape' && (screen === 'settings' || screen === 'collection' || screen === 'customize' || screen === 'howto')) backFromScreen();
+  else if (e.key === 'Escape' && (screen === 'settings' || screen === 'aquarium' || screen === 'customize' || screen === 'howto')) backFromScreen();
 });
 
 // --- Settings form ---
@@ -601,6 +779,7 @@ $('resetProgress').addEventListener('click', () => {
   carriedMissed = [];
   look = fitLook(look, unlockLevel()); // stars are gone, so back to the starter outfits (colors stay)
   seenStars = 0;
+  tank = fitTank({ ...tank, touched: false }, tankRules());
   drawAngler();
   persist();
   syncSettingsForm();
@@ -860,12 +1039,19 @@ function drawBanner() {
     const xpNow = currentXp();
     const starsBefore = starProgress(xpNow - gained, progression).stars;
     const starsNow = starProgress(xpNow, progression).stars;
-    const unlocked = settings.unlockAll ? [] : newlyUnlocked(starsBefore, starsNow);
+    const unlocked = settings.unlockAll
+      ? []
+      : [
+          ...newlyUnlocked(starsBefore, starsNow).map((u) => ({ name: u.item.name, art: itemPreviewSvg(look, u.slot, u.item.id) })),
+          ...tankUnlocked(starsBefore, starsNow).map((u) => ({ name: u.item.name, art: tankItemSvg(u.slot, u.item.id), tank: true })),
+        ];
+    const newSlots = settings.unlockAll ? 0 : tankSlots(starsNow) - tankSlots(starsBefore);
     $('bannerSub').textContent = `${count === 1 ? 'New fish!' : `You have caught ${count} ${species.name} so far.`} +${gained} XP${starsNow > starsBefore ? ` \u2605 Star level ${starsNow}!` : ''}`;
     const shown = unlocked.slice(0, 3);
-    $('bannerUnlock').hidden = shown.length === 0;
-    $('bannerUnlock').innerHTML = shown.length
-      ? `<div class="unlock-head">New to wear!</div><div class="unlock-items">${shown.map((u) => `<span class="unlock-item"><span class="unlock-art">${itemPreviewSvg(look, u.slot, u.item.id)}</span><span>${u.item.name}</span></span>`).join('')}</div>${unlocked.length > 3 ? `<div class="unlock-more">and ${unlocked.length - 3} more</div>` : ''}`
+    const hasAny = shown.length > 0 || newSlots > 0;
+    $('bannerUnlock').hidden = !hasAny;
+    $('bannerUnlock').innerHTML = hasAny
+      ? `<div class="unlock-head">New unlocks!</div>${shown.length ? `<div class="unlock-items">${shown.map((u) => `<span class="unlock-item"><span class="unlock-art${u.tank ? ' water' : ''}">${u.art}</span><span>${u.name}</span></span>`).join('')}</div>` : ''}${unlocked.length > 3 ? `<div class="unlock-more">and ${unlocked.length - 3} more</div>` : ''}${newSlots > 0 ? '<div class="unlock-more">+1 fish slot for your aquarium!</div>' : ''}`
       : '';
     const fish = hookedFish(world);
     if (fish && !reduceMotion()) spawnConfetti(fish.x, fish.y);
@@ -1142,6 +1328,8 @@ if (params.has('debug')) window.__game = {
   get collection() { return collection; },
   set collection(c) { collection = c; },
   get look() { return look; },
+  get tank() { return tank; },
+  get tankFish() { return tankFish; },
   get settings() { return settings; },
   applySettings,
   get screen() { return screen; },

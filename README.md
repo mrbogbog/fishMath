@@ -63,7 +63,7 @@ Notes: all paths are relative, so the project sub-path works. `.nojekyll` stops 
 2. Steer the hook toward a fish with the mouse or the arrow keys. Nearby fish drift toward it. A fish is hooked automatically when the hook touches it. There is no pull-back button: a cast ends by itself, floating back up for free, when the hook reaches the bottom or a side, or after 10 seconds with no bite.
 3. A question appears. Click an answer or press **1 to 4**. A correct answer pulls the fish up. After a grace period the fish slowly pulls back, so a slow answer loses ground. The first question of a fight gets a few extra seconds. A wrong answer costs a little progress and locks that button for a second, the right answer is shown for two seconds, and that question comes back after two or three others (even in the next fight) to help it stick.
 4. Reach the surface to catch the fish. If it gets away, it swims off and comes back later. **Let it go** ends a fight at any time with no penalty.
-5. Fish swim across the pond from one side to the other and leave. New ones arrive at random, about ten in view on average, and small fish are more common than large ones. There are no rounds. Catches go into the **Collection**.
+5. Fish swim across the pond from one side to the other and leave. New ones arrive at random, about ten in view on average, and small fish are more common than large ones. There are no rounds. Catches go into the **Aquarium**: your caught fish can swim in your own fish tank (the Collection is a tab inside it). Every three star levels add a fish slot, stars unlock sand, bubblers, decorations and plants, sliders change fish size and speed, and clicking the tank drops fish food.
 
 Three players share one device, each with their own settings, collection and progress. Pick one on the start screen (the pencil renames, and holding the bin button for a second and a half deletes a player), or use **Switch player** in the menu. Settings are behind a short grown-up question and also hold the player's name, a reset and a progress view.
 
@@ -115,6 +115,7 @@ On a touch screen, put a finger on the water to cast, keep it down and drag to s
 | `src/howto.js` | The "How to play" guide pages |
 | `src/cosmetic-items.js`, `cosmetics.js`, `angler.js`, `customize-view.js` | The cosmetics: 15 items in each of 5 slots (add yours in `cosmetic-items.js`), unlock and look logic, the layered angler, the dress-up screen |
 | `src/scene-art.js`, `camera.js`, `scene.json` | Background and angler art (the angler is placed from `scene.angler`), the fight camera, scene tuning |
+| `src/aquarium.js`, `tank-items.js`, `aquarium-view.js` | The fish tank: slots, swimming and food, tank cosmetics, and the Aquarium screen HTML |
 | `src/settings.js`, `collection.js`, `collection-view.js`, `storage.js` | Settings, the collection, and saving to `localStorage` |
 | `src/audio.js`, `speech.js`, `color.js` | Sound effects, read-aloud, and the contrast and color-blindness tools used by tests |
 | `src/game.js` | Browser entry point: input, drawing, screens, game loop |
