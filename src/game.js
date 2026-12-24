@@ -13,8 +13,8 @@ import { cameraTarget, fullView, easeCamera, viewBoxAttr, playRange, playBounds,
 const FINGER_LIFT_PX = 70;
 import { sanitizeSettings, generatorSettings, shouldSuggestBreak, LEVELS } from './settings.js';
 import { recordCatch, markAllSeen, emptyCollection } from './collection.js';
-import { aquariumShellHtml, slotsHtml, slidersHtml, aquariumTabsHtml, aquariumPanelHtml, tankSceneSvg, tankItemSvg } from './aquarium-view.js';
-import { TANK_W, fitTank, setFishCount, equipTank, setTankScale, tankSlots, slotProgress, fishInTank, tankUnlocked, createTankFish, stepTank, stepFood, dropFood, tankFishBox, TANK_PX_PER_UNIT } from './aquarium.js';
+import { aquariumShellHtml, slotsHtml, pillHtml, aquariumTabsHtml, aquariumPanelHtml, tankSceneSvg, tankItemSvg } from './aquarium-view.js';
+import { TANK_W, fitTank, setFishCount, equipTank, tankSlots, slotProgress, fishInTank, tankUnlocked, createTankFish, stepTank, stepFood, dropFood, pickFoodKind, tankFishBox, TANK_PX_PER_UNIT } from './aquarium.js';
 import { createStore } from './storage.js';
 import { addPlayTime, recordAnswer, sanitizeName, defaultName, emptyStats, parentChallenge, updateProfile, defaultProfile } from './profiles.js';
 import { statsHtml } from './stats-view.js';
@@ -392,6 +392,14 @@ $('customizeBody').addEventListener('keydown', (e) => {
 
 // --- Aquarium: caught fish swim in a tank you can decorate ---
 let aqTab = 'fish';
+let aqSheetOpen = false;
+function setSheet(open, focusBack = true) {
+  aqSheetOpen = open;
+  $('aqSheet').hidden = !open;
+  $('aqEdit').setAttribute('aria-expanded', String(open));
+  if (open) $('aqSheet').querySelector('.tab[aria-selected="true"]')?.focus();
+  else if (focusBack) $('aqEdit').focus();
+}
 let tankFish = []; // the swimmers (see aquarium.js)
 let tankFood = [];
 let tankUid = 0;
@@ -401,13 +409,16 @@ let tankLast = 0;
 const tankEls = new Map();
 const foodEls = new Map();
 const speciesOf = () => world.speciesById;
+const COFFEE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9h2a3 3 0 0 1 0 6h-2" fill="none" stroke="#1b2a35" stroke-width="2.4"/><path d="M4 8h14v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" fill="#ffffff" stroke="#1b2a35" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 9h12v2H5z" fill="#7d4a1f"/><path d="M8 2c-1 2 1 2 0 4M12 2c-1 2 1 2 0 4" stroke="#ffffff" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';
 function openAquarium(tab = 'fish') {
   aqTab = tab;
   openFrom('aquarium');
 }
 function renderAqSlots() {
   const stars = unlockLevel();
-  $('aqSlots').innerHTML = slotsHtml({ used: fishInTank(tank), progress: slotProgress(stars, settings.unlockAll ? 0 : currentProgress().fraction) });
+  const progress = slotProgress(stars, settings.unlockAll ? 0 : currentProgress().fraction);
+  $('aqSlots').innerHTML = slotsHtml({ used: fishInTank(tank), progress });
+  $('aqPill').innerHTML = pillHtml({ used: fishInTank(tank), slots: progress.slots });
 }
 function renderAqPanel(focus = null) {
   $('aqTabs').innerHTML = aquariumTabsHtml(aqTab);
@@ -441,13 +452,13 @@ function syncTankFish() {
 function renderAquarium() {
   tank = fitTank(tank, tankRules());
   $('aquariumBody').innerHTML = aquariumShellHtml();
-  $('aqSide').innerHTML = `<div id="aqSlots"></div>${slidersHtml(tank)}`;
   $('tankScene').innerHTML = tankSceneSvg(tank.items);
   if (reduceMotion()) $('tankScene').querySelector('svg')?.pauseAnimations?.();
   tankEls.clear();
   foodEls.clear();
   tankFish = [];
   tankFood = [];
+  aqSheetOpen = false;
   renderAqSlots();
   renderAqPanel();
   syncTankFish();
@@ -471,7 +482,8 @@ function paintTank() {
       layer.append(el);
       tankEls.set(f.uid, el);
     }
-    const { w, h } = tankFishBox(species, tank.size);
+    const { w, h } = tankFishBox(species, f.growth);
+    el.classList.toggle('zoom', f.boost > 0);
     el.style.width = `${w * k}px`;
     el.style.height = `${h * k}px`;
     el.style.transform = `translate(${(f.x - w / 2) * k}px, ${(f.y - h / 2) * k}px) scaleX(${f.dir < 0 ? -1 : 1})`;
@@ -480,7 +492,8 @@ function paintTank() {
     let el = foodEls.get(p.id);
     if (!el) {
       el = document.createElement('div');
-      el.className = 'food';
+      el.className = `food${p.kind === 'coffee' ? ' coffee' : ''}`;
+      if (p.kind === 'coffee') el.innerHTML = COFFEE_SVG;
       layer.append(el);
       foodEls.set(p.id, el);
     }
@@ -498,28 +511,29 @@ function tankFrame(ts) {
   const dt = tankLast ? Math.min(0.05, (ts - tankLast) / 1000) : 0;
   tankLast = ts;
   tankFood = stepFood(tankFood, dt);
-  const next = stepTank(tankFish, speciesOf(), { rng, sizePercent: tank.size, speedPercent: tank.speed, food: tankFood }, dt);
+  const next = stepTank(tankFish, speciesOf(), { rng, food: tankFood }, dt);
   tankFish = next.fish;
   tankFood = next.food;
   paintTank();
   tankLoop = requestAnimationFrame(tankFrame);
 }
 function dropTankFood(x) {
-  tankFood = dropFood(tankFood, x, ++tankFoodId);
+  tankFood = dropFood(tankFood, x, ++tankFoodId, pickFoodKind(rng));
   audio.play('click');
-}
-function setScaleControl(key, value) {
-  tank = setTankScale(tank, key, value);
-  $(`aq-${key}`).value = tank[key];
-  $(`aq-${key}-out`).textContent = `${tank[key]}%`;
 }
 $('aquariumBody').addEventListener('click', (e) => {
   const tab = e.target.closest('.tab');
   const tile = e.target.closest('.tile');
   const counter = e.target.closest('.ct-btn');
-  const slide = e.target.closest('.sl-btn');
+  const edit = e.target.closest('#aqEdit');
   const tankEl = e.target.closest('#tank');
-  if (tab) {
+  if (e.target.closest('#aquariumDone')) {
+    backFromScreen();
+  } else if (edit) {
+    setSheet(!aqSheetOpen);
+  } else if (e.target.closest('#aqSheetClose')) {
+    setSheet(false);
+  } else if (tab) {
     aqTab = tab.dataset.tab;
     renderAqPanel(`.tab[data-tab="${aqTab}"]`);
   } else if (counter) {
@@ -538,21 +552,10 @@ $('aquariumBody').addEventListener('click', (e) => {
     $('tankScene').innerHTML = tankSceneSvg(tank.items);
     audio.play('click');
     renderAqPanel(`.tile[data-tank-slot="${tile.dataset.tankSlot}"][data-item="${tile.dataset.item}"]`);
-  } else if (slide) {
-    const input = $(`aq-${slide.dataset.slider}`);
-    setScaleControl(slide.dataset.slider, Number(input.value) + Number(slide.dataset.dir) * 25);
-    persist();
   } else if (tankEl) {
     const r = tankEl.getBoundingClientRect();
     dropTankFood(((e.clientX - r.left) / r.width) * TANK_W);
   }
-});
-$('aquariumBody').addEventListener('input', (e) => {
-  const input = e.target.closest?.('input[data-key]');
-  if (input) setScaleControl(input.dataset.key, Number(input.value));
-});
-$('aquariumBody').addEventListener('change', (e) => {
-  if (e.target.closest?.('input[data-key]')) persist();
 });
 $('aquariumBody').addEventListener('keydown', (e) => {
   const tab = e.target.closest?.('.tab');
@@ -669,7 +672,6 @@ $('btnDress').addEventListener('click', () => { setDrawer(false); openFrom('cust
 $('btnSettings').addEventListener('click', () => { setDrawer(false); openSettingsGated(); });
 $('drawerSwitch').addEventListener('click', () => { setDrawer(false); showScreen('menu'); });
 $('settingsDone').addEventListener('click', backFromScreen);
-$('aquariumDone').addEventListener('click', backFromScreen);
 $('customizeDone').addEventListener('click', backFromScreen);
 $('breakContinue').addEventListener('click', () => {
   playSeconds = 0;
@@ -682,6 +684,7 @@ $('breakDone').addEventListener('click', () => {
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && drawerOpen) setDrawer(false);
   else if (e.key === 'Escape' && screen === 'gate') cancelGate();
+  else if (e.key === 'Escape' && screen === 'aquarium' && aqSheetOpen) setSheet(false);
   else if (e.key === 'Escape' && (screen === 'settings' || screen === 'aquarium' || screen === 'customize' || screen === 'howto')) backFromScreen();
 });
 

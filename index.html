@@ -137,36 +137,41 @@
     .danger { background: #c0392b; color: #ffffff; }
     .danger:hover { background: #d9503f; }
 
-    /* Aquarium */
-    .aq { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 14px; align-items: start; }
-    .aq-left { min-width: 0; }
-    .aq-lower { grid-column: 1 / -1; min-width: 0; }
-    .tank { position: relative; aspect-ratio: 8 / 5; overflow: hidden; background: #2b7bff; border: 4px solid #ffffff; outline: 3px solid #1b2a35; border-radius: 16px; box-shadow: 0 6px 0 #0d0520; cursor: pointer; touch-action: manipulation; }
-    .tank:focus-visible { outline: 4px solid #ffe14d; }
+    /* Aquarium: a full-screen change. The tank fills the window; edit options live in a sheet. */
+    .aq-screen { padding: 0; align-items: stretch; background: #0d0520; overflow: hidden; }
+    .aq-full { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+    .tank { position: relative; aspect-ratio: 8 / 5; width: min(100vw, 160vh); max-height: 100%; overflow: hidden; background: #2b7bff; border-radius: 0; cursor: pointer; touch-action: manipulation; }
+    .tank:focus-visible { outline: 4px solid #ffe14d; outline-offset: -4px; }
     #tankScene, #tankScene svg { position: absolute; inset: 0; display: block; }
     #tankFish { position: absolute; inset: 0; pointer-events: none; }
     .tank-fish { position: absolute; left: 0; top: 0; will-change: transform; }
     .tank-fish svg { display: block; width: 100%; height: 100%; }
+    .tank-fish.zoom { filter: drop-shadow(0 0 6px #ffe14d); }
     .food { position: absolute; left: 0; top: 0; width: 7px; height: 7px; border-radius: 50%; background: #ffb347; border: 1.5px solid #1b2a35; }
-    .aq-hint { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; }
-    .aq-slots { background: #3a1a7c; border: 3px solid #d7c6ff; border-radius: 14px; padding: 10px 12px; }
+    .food.coffee { width: 22px; height: 22px; border: 0; border-radius: 0; background: none; margin: -8px 0 0 -7px; }
+    .food.coffee svg { display: block; width: 100%; height: 100%; }
+    .aq-hud { position: absolute; inset: 0; pointer-events: none; display: flex; justify-content: space-between; align-items: flex-start; padding: 12px max(12px, env(safe-area-inset-left)); gap: 10px; }
+    .aq-hud > * { pointer-events: auto; }
+    .aq-pill { display: flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 22px; background: #2d1463; color: #ffffff; border: 3px solid #ffffff; box-shadow: 0 4px 0 #0d0520; font-size: 18px; }
+    .aq-pill b { color: #ffe14d; }
+    .aq-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .aq-btns button, .aq-sheet-head button { display: flex; align-items: center; gap: 8px; }
+    .aq-hint { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); margin: 0; padding: 4px 14px; display: flex; align-items: center; gap: 6px; background: rgba(45, 20, 99, 0.88); color: #ffffff; border-radius: 16px; font-size: 14px; pointer-events: none; white-space: nowrap; }
+    .aq-sheet { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(960px, 100%); max-height: 62vh; overflow: auto; box-sizing: border-box; background: #2d1463; border: 4px solid #ffffff; border-bottom: 0; border-radius: 20px 20px 0 0; box-shadow: 0 -6px 0 #0d0520; padding: 12px 16px 16px; }
+    .aq-sheet[hidden] { display: none; }
+    .aq-sheet-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+    .aq-sheet-head > #aqSlots { flex: 1; min-width: 0; }
+    .aq-slots { background: #3a1a7c; border: 3px solid #d7c6ff; border-radius: 14px; padding: 8px 12px; }
     .aq-slots-head { display: flex; align-items: center; gap: 6px; font-weight: 800; }
     .aq-slots-head b { margin-left: auto; color: #ffe14d; font-size: 18px; }
-    .pips { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
-    .pip { width: 16px; height: 16px; border-radius: 50%; border: 3px solid #d7c6ff; background: #1b0b3a; }
+    .pips { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+    .pip { width: 14px; height: 14px; border-radius: 50%; border: 3px solid #d7c6ff; background: #1b0b3a; }
     .pip.full { background: #2ee6c5; border-color: #ffffff; }
     .pip.next { border-style: dashed; border-color: #ffe14d; }
     .pip-more { font-weight: 900; color: #ffe14d; }
-    .aq-slots .note { margin: 6px 0 0; font-size: 13.5px; }
-    .aq-side { min-width: 0; }
-    .aq-sliders { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 12px; }
-    .aq-slider { background: #3a1a7c; border: 3px solid #d7c6ff; border-radius: 14px; padding: 8px 10px; }
-    .aq-slider label { display: flex; justify-content: space-between; font-weight: 800; }
-    .aq-slider output { color: #ffe14d; }
-    .sl-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-    .sl-row input[type="range"] { flex: 1; width: 0; min-width: 0; min-height: 44px; accent-color: #ffe14d; cursor: pointer; }
-    .sl-btn { flex: none; width: 44px; min-height: 44px; padding: 0; font-size: 26px; line-height: 1; border-radius: 50%; background: #ff3d81; color: #1b0b3a; border: 3px solid #ffffff; box-shadow: 0 3px 0 #0d0520; }
-    .fish-grid { max-height: 38vh; }
+    .aq-slots .note { margin: 4px 0 0; font-size: 13.5px; }
+    .aq-slots .xp-row { margin: 0; }
+    .fish-grid { max-height: none; }
     .fcard { background: #3a1a7c; border: 3px solid #ffffff; border-radius: 14px; padding: 8px; text-align: center; }
     .fcard.on { box-shadow: 0 0 0 3px #ffe14d; }
     .counter { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 6px; }
@@ -174,7 +179,7 @@
     .ct-btn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
     .ct-num { min-width: 1.6em; font-size: 22px; font-weight: 900; color: #ffe14d; }
     .unlock-art.water svg { background: transparent; }
-    @media (max-width: 760px) { .aq { grid-template-columns: 1fr; } }
+    @media (max-height: 520px) { .aq-btns span { display: none; } .aq-hint { display: none; } .aq-sheet { max-height: 70vh; } }
 
     /* Collection */
     .coll-summary { margin: 0 0 12px; color: #d7c6ff; }
@@ -375,6 +380,9 @@
     <symbol id="i-hat" viewBox="0 0 24 24"><path d="M6 15c0-6 2.5-9 6-9s6 3 6 9z" fill="#ffe14d" stroke="#1b2a35" stroke-width="1.6" stroke-linejoin="round"/><path d="M2.5 16.5c3-1.6 16-1.6 19 0 0 2-19 2-19 0z" fill="#ff3d81" stroke="#1b2a35" stroke-width="1.6" stroke-linejoin="round"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M6 8h12l-1 12H7z" fill="#ff6b6b" stroke="#1b2a35" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 8h16M9 8V5h6v3" fill="none" stroke="#1b2a35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11v6M14 11v6" stroke="#1b2a35" stroke-width="1.6" stroke-linecap="round"/></symbol>
     <symbol id="i-dice" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="#ffffff" stroke="#1b2a35" stroke-width="1.8"/><circle cx="8.5" cy="8.5" r="1.6" fill="#1b2a35"/><circle cx="15.5" cy="8.5" r="1.6" fill="#1b2a35"/><circle cx="12" cy="12" r="1.6" fill="#1b2a35"/><circle cx="8.5" cy="15.5" r="1.6" fill="#1b2a35"/><circle cx="15.5" cy="15.5" r="1.6" fill="#1b2a35"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19 15.5A8 8 0 0 1 8.5 5a8 8 0 1 0 10.5 10.5z" fill="#ffe14d" stroke="#1b2a35" stroke-width="1.8" stroke-linejoin="round"/><circle cx="16" cy="6" r="1.2" fill="#ffffff"/><circle cx="19.5" cy="9.5" r=".9" fill="#ffffff"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M10 5L3 12l7 7M3 12h18" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+    <symbol id="i-tools" viewBox="0 0 24 24"><path d="M4 20l9-9" stroke="#1b2a35" stroke-width="5" stroke-linecap="round"/><path d="M4 20l9-9" stroke="#ffe14d" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="8" r="5" fill="#2ee6c5" stroke="#1b2a35" stroke-width="1.8"/><circle cx="16" cy="8" r="1.8" fill="#1b2a35"/></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.2 6.7.8-5 4.6 1.4 6.7L12 17.4l-6 3.4 1.4-6.7-5-4.6 6.7-.8z" fill="#ffe14d" stroke="#1b2a35" stroke-width="1.8" stroke-linejoin="round"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#2ee6c5" stroke="#1b2a35" stroke-width="1.8"/><path d="M7 12.5l3.4 3.4L17 9" fill="none" stroke="#1b2a35" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-bars" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" fill="none"/></symbol>
@@ -531,12 +539,9 @@
     </div>
   </section>
 
-  <section class="screen" role="dialog" aria-modal="true" id="screen-aquarium" hidden aria-labelledby="aquariumTitle">
-    <div class="card wide">
-      <h2 id="aquariumTitle">Aquarium</h2>
-      <div id="aquariumBody"></div>
-      <div class="actions"><button type="button" id="aquariumDone">Back to fishing</button></div>
-    </div>
+  <section class="screen aq-screen" role="dialog" aria-modal="true" id="screen-aquarium" hidden aria-labelledby="aquariumTitle">
+    <h2 id="aquariumTitle" class="sr-only">Aquarium</h2>
+    <div id="aquariumBody" class="aq-full"></div>
   </section>
 
   <section class="screen" role="dialog" aria-modal="true" id="screen-customize" hidden aria-labelledby="customizeTitle">
@@ -565,8 +570,8 @@
       <h2 id="breakTitle">Great fishing!</h2>
       <p class="tagline" id="breakText">You have been fishing for a while. Time to stretch and rest your eyes?</p>
       <div class="actions">
-        <button type="button" class="big" id="breakContinue">Keep fishing</button>
-        <button type="button" class="secondary" id="breakDone">All done for now</button>
+        <button type="button" class="big" id="breakContinue"><svg class="mi-ico" aria-hidden="true"><use href="#i-play"/></svg><span>Keep fishing</span></button>
+        <button type="button" class="secondary" id="breakDone"><svg class="mi-ico" aria-hidden="true"><use href="#i-moon"/></svg><span>All done for now</span></button>
       </div>
     </div>
   </section>

@@ -3,8 +3,6 @@
 //
 // tank = {
 //   fish:  { [speciesId]: count }    // how many of each caught species swim in the tank
-//   size:  50..300                   // fish size in percent of normal
-//   speed: 50..300                   // fish speed in percent of normal
 //   items: { decor, plants, bubbler, sand }   // ids from tank-items.js (decor and plants may be null)
 //   touched: boolean                 // false until the player picks fish themselves; until then the tank restocks itself
 // }
@@ -23,9 +21,11 @@ export const WATER_TOP = 10;
 export const BASE_SLOTS = 3; // fish slots at the start
 export const STARS_PER_SLOT = 3; // one more slot every three star levels
 export const MAX_SLOTS = 30;
-export const SCALE_MIN = 50;
-export const SCALE_MAX = 300; // "up to 300%"
-export const SCALE_STEP = 5;
+export const GROWTH_PER_MEAL = 1.1; // a fish grows by 10% each time it eats fish food
+export const GROWTH_MAX = 3; // up to three times its size
+export const COFFEE_CHANCE = 0.1; // one drop in ten is a cup of coffee
+export const COFFEE_SECONDS = 5;
+export const COFFEE_SPEED = 8; // eight times as fast (800%)
 export const FOOD_MAX = 10;
 export const TANK_PX_PER_UNIT = 0.3; // fish are drawn at this scale in tank units (the tank is 400 units wide)
 
@@ -33,14 +33,8 @@ export const tankItems = (slot) => TANK_ITEMS[slot] ?? [];
 export const findTankItem = (slot, id) => tankItems(slot).find((i) => i.id === id) ?? null;
 
 export function defaultTank() {
-  return { fish: {}, size: 100, speed: 100, items: { ...DEFAULT_TANK_ITEMS }, touched: false };
+  return { fish: {}, items: { ...DEFAULT_TANK_ITEMS }, touched: false };
 }
-
-const clampScale = (v) => {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return 100;
-  return Math.min(SCALE_MAX, Math.max(SCALE_MIN, Math.round(n / SCALE_STEP) * SCALE_STEP));
-};
 
 /** Validate a saved tank. Unknown species and item ids and junk numbers fall back to the defaults. */
 export function sanitizeTank(raw, validSpeciesIds) {
@@ -49,8 +43,6 @@ export function sanitizeTank(raw, validSpeciesIds) {
   for (const [id, n] of Object.entries(raw.fish && typeof raw.fish === 'object' ? raw.fish : {})) {
     if ((!validSpeciesIds || validSpeciesIds.includes(id)) && Number.isInteger(n) && n > 0) out.fish[id] = Math.min(n, MAX_SLOTS);
   }
-  out.size = clampScale(raw.size ?? 100);
-  out.speed = clampScale(raw.speed ?? 100);
   for (const slot of TANK_SLOTS) {
     const id = raw.items?.[slot.id];
     if (findTankItem(slot.id, id)) out.items[slot.id] = id;
@@ -140,12 +132,6 @@ export function equipTank(tank, slot, id, stars) {
   return { ...tank, items: { ...tank.items, [slot]: id } };
 }
 
-/** Set the fish size or speed in percent (clamped to 50 to 300, in steps of 5). */
-export function setTankScale(tank, key, percent) {
-  if (key !== 'size' && key !== 'speed') return tank;
-  return { ...tank, [key]: clampScale(percent) };
-}
-
 /** Everything in the tank that became available when stars went from `before` to `after`. */
 export function tankUnlocked(before, after) {
   const out = [];
@@ -166,11 +152,10 @@ export function nextTankUnlock(stars) {
 
 // --- Swimming ---
 
-/** The drawn size of a fish in tank units, with the player's size slider applied. */
-export function tankFishBox(species, sizePercent = 100) {
+/** The drawn size of a fish in tank units. `growth` is how much it has grown from eating (1 = normal). */
+export function tankFishBox(species, growth = 1) {
   const { width, height } = fishSize(species, { pxPerUnit: TANK_PX_PER_UNIT });
-  const k = sizePercent / 100;
-  return { w: width * k, h: height * k };
+  return { w: width * growth, h: height * growth };
 }
 
 /** The fish to put in the water: one swimmer per fish in the tank, spread out left to right. */
@@ -181,7 +166,7 @@ export function createTankFish(tank, speciesById, rng) {
     const species = speciesById[id];
     if (!species) continue;
     for (let i = 0; i < count; i++) {
-      const { w, h } = tankFishBox(species, tank.size);
+      const { w, h } = tankFishBox(species);
       list.push({
         uid: uid++,
         speciesId: id,
@@ -191,6 +176,12 @@ export function createTankFish(tank, speciesById, rng) {
         targetY: placeY(rng(), h),
         timer: 2 + rng() * 4,
         phase: rng() * Math.PI * 2,
+        growth: 1, // grows by 10% for every meal of fish food
+        meal: null, // after fish food: 'down' (to the bottom), 'rest' (stays there), 'up' (back to the top)
+        mealTimer: 0,
+        boost: 0, // seconds left of coffee-fuelled speed
+        vx: 0,
+        vy: 0,
       });
     }
   }
@@ -210,28 +201,71 @@ const placeY = (u, h) => {
 const SPEED_UNITS = 0.45; // game swim speed (pixels per second) to tank units per second
 const FOOD_RUSH = 1.7; // fish hurry toward food
 const MOUTH_REACH = 7;
+const DIVE_SPEED = 95; // units per second, down to the bottom after a meal
+const CLIMB_SPEED = 55; // and back up
+const REST_SECONDS = [1, 2]; // how long a fed fish stays at the bottom
+
+/** Which kind of thing a click drops: usually fish food, one time in ten a cup of coffee. */
+export const pickFoodKind = (rng) => (rng() < COFFEE_CHANCE ? 'coffee' : 'food');
 
 /**
- * Move one fish for `dt` seconds. At the left and right walls it turns around. When there is food it swims to the
- * closest piece and eats it. Returns the moved fish and the ids of any food it ate.
- * @param {{rng: () => number, sizePercent: number, speedPercent: number, food: {id: number, x: number, y: number}[]}} ctx
+ * Move one fish for `dt` seconds. At the walls it turns around. With food around it swims to the closest piece and eats it.
+ * - Fish food: the fish grows by 10%, dives to the bottom for a second or two, then swims back up to the top.
+ * - Coffee: the fish zooms around at eight times its speed for five seconds, bouncing off every wall.
+ * Returns the moved fish and the id of the food it ate (if any).
+ * @param {{rng: () => number, food: {id: number, x: number, y: number, kind: string}[]}} ctx
  */
 export function stepTankFish(fish, species, ctx, dt) {
-  const { w, h } = tankFishBox(species, ctx.sizePercent);
+  const { w, h } = tankFishBox(species, fish.growth ?? 1);
   const half = w / 2;
-  const speed = (species.swim?.speed ?? 45) * SPEED_UNITS * (ctx.speedPercent / 100);
-  let { x, y, dir, targetY, timer, phase } = fish;
-  phase += dt * (1.5 + speed / 40);
+  const base = (species.swim?.speed ?? 45) * SPEED_UNITS;
+  const [lo, hi] = swimLimits(h);
+  let { x, y, dir, targetY, timer, phase, meal = null, mealTimer = 0, boost = 0, vx = 0, vy = 0 } = fish;
+  let growth = fish.growth ?? 1;
+  phase += dt * (1.5 + base / 40);
+
+  if (boost > 0) {
+    // Coffee: fly around and bounce off all four walls.
+    boost -= dt;
+    x += vx * dt;
+    y += vy * dt;
+    if (x < half) { x = half; vx = Math.abs(vx); }
+    if (x > TANK_W - half) { x = TANK_W - half; vx = -Math.abs(vx); }
+    if (y < lo) { y = lo; vy = Math.abs(vy); }
+    if (y > hi) { y = hi; vy = -Math.abs(vy); }
+    if (vx !== 0) dir = vx > 0 ? 1 : -1;
+    if (boost <= 0) { boost = 0; targetY = y; timer = 1; }
+    return { fish: { ...fish, x, y, dir, targetY, timer, phase, boost, vx, vy }, eaten: null };
+  }
 
   let target = null;
-  for (const f of ctx.food) {
-    if (!target || Math.abs(f.x - x) + Math.abs(f.y - y) < Math.abs(target.x - x) + Math.abs(target.y - y)) target = f;
+  if (!meal) {
+    for (const f of ctx.food) {
+      if (!target || Math.abs(f.x - x) + Math.abs(f.y - y) < Math.abs(target.x - x) + Math.abs(target.y - y)) target = f;
+    }
   }
-  let go = speed;
-  if (target) {
+  let go = base;
+  let climb = (12 + base * 0.5) * dt;
+  if (meal === 'down') {
+    y = Math.min(hi, y + DIVE_SPEED * dt);
+    go = base * 0.6;
+    if (y >= hi) { meal = 'rest'; mealTimer = REST_SECONDS[0] + ctx.rng() * (REST_SECONDS[1] - REST_SECONDS[0]); }
+    climb = 0;
+  } else if (meal === 'rest') {
+    mealTimer -= dt;
+    go = base * 0.3;
+    if (mealTimer <= 0) meal = 'up';
+    climb = 0;
+  } else if (meal === 'up') {
+    y = Math.max(lo, y - CLIMB_SPEED * dt);
+    go = base * 0.8;
+    if (y <= lo + 6) { meal = null; targetY = y; timer = 2 + ctx.rng() * 3; }
+    climb = 0;
+  } else if (target) {
     if (Math.abs(target.x - x) > 3) dir = target.x > x ? 1 : -1;
     targetY = target.y;
-    go = speed * FOOD_RUSH;
+    go = base * FOOD_RUSH;
+    climb *= FOOD_RUSH;
     if (Math.abs(target.x - x) < 3) go = 0; // lined up: only move up or down
   } else {
     timer -= dt;
@@ -246,16 +280,36 @@ export function stepTankFish(fish, species, ctx, dt) {
   if (x < half) { x = half; dir = 1; } // turn around at the walls instead of leaving the tank
   if (x > TANK_W - half) { x = TANK_W - half; dir = -1; }
 
-  const [lo, hi] = swimLimits(h);
-  const rise = (12 + speed * 0.5) * dt * (target ? FOOD_RUSH : 1);
-  const want = target ? Math.min(Math.max(targetY, lo), hi) : targetY;
-  y += Math.max(-rise, Math.min(rise, want - y));
-  y = Math.min(Math.max(y + (target ? 0 : Math.sin(phase) * 3 * dt), lo), hi);
+  if (climb) {
+    const want = target ? Math.min(Math.max(targetY, lo), hi) : targetY;
+    y += Math.max(-climb, Math.min(climb, want - y));
+    y += target ? 0 : Math.sin(phase) * 3 * dt;
+  }
+  y = Math.min(Math.max(y, lo), hi);
 
-  const eaten = [];
-  const mouthX = x + dir * half * 0.8;
-  for (const f of ctx.food) if (Math.abs(f.x - mouthX) < MOUTH_REACH + half * 0.25 && Math.abs(f.y - y) < MOUTH_REACH + h * 0.3) eaten.push(f.id);
-  return { fish: { ...fish, x, y, dir, targetY, timer, phase }, eaten };
+  let eaten = null;
+  let kind = null;
+  if (target) {
+    const mouthX = x + dir * half * 0.8;
+    for (const f of ctx.food) {
+      if (Math.abs(f.x - mouthX) < MOUTH_REACH + half * 0.25 && Math.abs(f.y - y) < MOUTH_REACH + h * 0.3) {
+        eaten = f.id;
+        kind = f.kind ?? 'food';
+        break;
+      }
+    }
+  }
+  if (kind === 'food') {
+    growth = Math.min(GROWTH_MAX, growth * GROWTH_PER_MEAL);
+    meal = 'down';
+  } else if (kind === 'coffee') {
+    boost = COFFEE_SECONDS;
+    const angle = (0.25 + ctx.rng() * 0.9) * (ctx.rng() < 0.5 ? 1 : -1); // mostly sideways, a little up or down
+    const v = base * COFFEE_SPEED;
+    vx = Math.cos(angle) * v * (ctx.rng() < 0.5 ? 1 : -1);
+    vy = Math.sin(angle) * v;
+  }
+  return { fish: { ...fish, x, y, dir, targetY, timer, phase, growth, meal, mealTimer, boost, vx, vy }, eaten };
 }
 
 /** Step every fish; a piece of food is eaten by the first fish that reaches it. */
@@ -263,7 +317,7 @@ export function stepTank(fishList, speciesById, ctx, dt) {
   let food = ctx.food;
   const next = fishList.map((f) => {
     const res = stepTankFish(f, speciesById[f.speciesId], { ...ctx, food }, dt);
-    if (res.eaten.length) food = food.filter((p) => !res.eaten.includes(p.id));
+    if (res.eaten !== null) food = food.filter((p) => p.id !== res.eaten);
     return res.fish;
   });
   return { fish: next, food };
@@ -271,10 +325,10 @@ export function stepTank(fishList, speciesById, ctx, dt) {
 
 // --- Fish food ---
 
-/** Drop a pinch of food from the top of the tank at x (up to FOOD_MAX at once; the oldest is dropped when full). */
-export function dropFood(food, x, id) {
+/** Drop a pinch of food from the top of the tank at x (up to FOOD_MAX at once; the oldest goes when full). */
+export function dropFood(food, x, id, kind = 'food') {
   const px = Math.min(TANK_W - 6, Math.max(6, x));
-  const next = [...food, { id, x: px, y: WATER_TOP, age: 0, settled: false, seed: (id * 2.7) % 6.28 }];
+  const next = [...food, { id, kind, x: px, y: WATER_TOP, age: 0, settled: false, seed: (id * 2.7) % 6.28 }];
   return next.length > FOOD_MAX ? next.slice(next.length - FOOD_MAX) : next;
 }
 

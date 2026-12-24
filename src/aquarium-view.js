@@ -2,11 +2,11 @@
 // Pure: returns strings. game.js puts them on the page, animates the fish, and wires the clicks
 // (every control carries data-* attributes).
 
-import { fishStyledSvg } from './art.js';
+import { fishStyledSvg, light, dark } from './art.js';
 import { collectionHtml } from './collection-view.js';
 import { collectionEntries } from './collection.js';
 import { TANK_SLOTS } from './tank-items.js';
-import { TANK_W, TANK_H, FLOOR_Y, SCALE_MIN, SCALE_MAX, SCALE_STEP, tankItems, findTankItem, fishInTank } from './aquarium.js';
+import { TANK_W, TANK_H, FLOOR_Y, tankItems, findTankItem, fishInTank } from './aquarium.js';
 
 const n = (v) => Math.round(v * 100) / 100;
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -20,26 +20,36 @@ const SPOTS = {
 };
 const place = (markup, { x, y, scale = 1, flip = false }) => `<g transform="translate(${x} ${y}) scale(${flip ? -scale : scale} ${scale})">${markup}</g>`;
 
-/** Chunky sand along the bottom of the tank, drawn from the sand item's colors. */
-export function sandSvg(sand, { count = 40, rows = 3 } = {}) {
+/**
+ * The tank floor: big, chunky, rounded rocks piled in overlapping rows (back row first), each with a highlight and a shaded
+ * underside, over a dark base. Every sand item is a different set of rock colors.
+ */
+export function sandSvg(sand, { rows = 3, gap = 9 } = {}) {
   if (!sand) return '';
-  const out = [`<rect x="-4" y="${FLOOR_Y + 8}" width="${TANK_W + 8}" height="${TANK_H * 2}" fill="${sand.base}"/>`];
+  const out = [`<rect x="-4" y="${FLOOR_Y + 8}" width="${TANK_W + 8}" height="${TANK_H * 2}" fill="${dark(sand.base, 0.35)}"/>`];
   const glows = [];
-  for (let i = 0; i < count; i++) {
-    const x = (i * 53.7) % (TANK_W + 16) - 8;
-    const row = i % rows;
-    const y = FLOOR_Y + 9 + row * 7 + ((i * 7) % 5);
-    const rx = 5.5 + ((i * 5) % 5);
-    const color = sand.specks[i % sand.specks.length];
-    if (sand.glow && i % 2 === 0) glows.push(`<circle cx="${n(x)}" cy="${n(y)}" r="${n(rx * 1.8)}" fill="${color}" opacity=".25"><animate attributeName="opacity" values=".1;.5;.1" dur="${3 + (i % 4)}s" begin="${-(i % 5)}s" repeatCount="indefinite"/></circle>`);
-    out.push(`<ellipse cx="${n(x)}" cy="${n(y)}" rx="${rx}" ry="${n(rx * 0.72)}" fill="${color}" stroke="${INK}" stroke-width="1.6"/>`);
-  }
-  if (sand.sparkle) {
-    for (let i = 0; i < 6; i++) {
-      const x = 30 + i * 66 + (i % 2) * 10;
-      const y = FLOOR_Y + 12 + (i % rows) * 6;
-      out.push(`<path d="M ${x} ${y - 4} L ${x + 1.4} ${y - 1.4} L ${x + 4} ${y} L ${x + 1.4} ${y + 1.4} L ${x} ${y + 4} L ${x - 1.4} ${y + 1.4} L ${x - 4} ${y} L ${x - 1.4} ${y - 1.4} Z" fill="#ffffff"><animate attributeName="opacity" values="0;1;0" dur="${2 + (i % 3)}s" begin="${-i * 0.7}s" repeatCount="indefinite"/></path>`);
+  const sparkles = [];
+  let k = 0;
+  for (let r = 0; r < rows; r++) {
+    const cy = FLOOR_Y + 9 + r * gap;
+    for (let i = 0, x = -6 + (r % 2) * 12; x < TANK_W + 14; i++, k++) {
+      const rx = 12 + ((k * 7) % 6); // 12 to 17 wide: chunky
+      const ry = rx * (0.62 + ((k * 3) % 4) * 0.05);
+      const color = k % 5 === 4 ? sand.base : sand.specks[(k + r) % sand.specks.length];
+      const px = x + ((k * 11) % 7) - 3;
+      const py = cy + ((k * 5) % 5) - 2;
+      if (sand.glow && k % 2 === 0) glows.push(`<circle cx="${n(px)}" cy="${n(py)}" r="${n(rx * 1.5)}" fill="${color}" opacity=".25"><animate attributeName="opacity" values=".08;.45;.08" dur="${3 + (k % 4)}s" begin="${-(k % 5)}s" repeatCount="indefinite"/></circle>`);
+      out.push(
+        `<ellipse cx="${n(px)}" cy="${n(py)}" rx="${rx}" ry="${n(ry)}" fill="${color}" stroke="${INK}" stroke-width="1.8"/>`
+        + `<path d="M ${n(px - rx * 0.75)} ${n(py + ry * 0.35)} Q ${n(px)} ${n(py + ry * 1.05)} ${n(px + rx * 0.75)} ${n(py + ry * 0.35)} Q ${n(px)} ${n(py + ry * 0.7)} ${n(px - rx * 0.75)} ${n(py + ry * 0.35)} Z" fill="${dark(color, 0.35)}" opacity=".55"/>`
+        + `<ellipse cx="${n(px - rx * 0.3)}" cy="${n(py - ry * 0.35)}" rx="${n(rx * 0.38)}" ry="${n(ry * 0.22)}" fill="${light(color, 0.55)}" opacity=".85"/>`,
+      );
+      if (sand.sparkle && k % 6 === 0) sparkles.push([px + rx * 0.2, py - ry * 0.1, k]);
+      x += rx * 1.55;
     }
+  }
+  for (const [x, y, i] of sparkles) {
+    out.push(`<path d="M ${n(x)} ${n(y - 4)} L ${n(x + 1.4)} ${n(y - 1.4)} L ${n(x + 4)} ${n(y)} L ${n(x + 1.4)} ${n(y + 1.4)} L ${n(x)} ${n(y + 4)} L ${n(x - 1.4)} ${n(y + 1.4)} L ${n(x - 4)} ${n(y)} L ${n(x - 1.4)} ${n(y - 1.4)} Z" fill="#ffffff"><animate attributeName="opacity" values="0;1;0" dur="${2 + (i % 3)}s" begin="${-(i % 5) * 0.6}s" repeatCount="indefinite"/></path>`);
   }
   return glows.join('') + out.join('');
 }
@@ -87,7 +97,7 @@ export function tankSceneSvg(items) {
 export function tankItemSvg(slot, id) {
   const item = findTankItem(slot, id);
   if (!item) return '';
-  if (slot === 'sand') return `<svg viewBox="110 ${FLOOR_Y + 4} 100 75" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${escapeHtml(item.name)}">${sandSvg(item, { count: 130, rows: 8 })}</svg>`;
+  if (slot === 'sand') return `<svg viewBox="100 ${FLOOR_Y + 2} 100 75" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${escapeHtml(item.name)}">${sandSvg(item, { rows: 6, gap: 11 })}</svg>`;
   const bubbles = slot === 'bubbler' ? `<g opacity=".9">${[[6, -66, 3], [12, -80, 2.4], [4, -94, 3.4]].map(([dx, dy, r]) => `<circle cx="${item.mouth.x + dx - 6}" cy="${item.mouth.y + dy + 40}" r="${r}" fill="${item.bubbles[0]}" fill-opacity=".6" stroke="#fff" stroke-width="1"/>`).join('')}</g>` : '';
   return `<svg viewBox="-60 -110 120 116" role="img" aria-label="${escapeHtml(item.name)}">`
     + `<ellipse cx="0" cy="2" rx="46" ry="5" fill="#e8cf9a" stroke="${INK}" stroke-width="1.6"/>${item.draw()}${bubbles}</svg>`;
@@ -95,15 +105,23 @@ export function tankItemSvg(slot, id) {
 
 const ico = (id) => `<svg aria-hidden="true" width="20" height="20"><use href="#${id}"/></svg>`;
 
-/** The fixed frame of the screen. Built once per opening so the swimming fish are not replaced by later changes. */
+/** The fixed frame of the screen: the tank fills it, with a few buttons over the corners and an edit sheet that slides up. */
 export function aquariumShellHtml() {
-  return '<div class="aq">'
-    + '<div class="aq-left"><div class="tank" id="tank" tabindex="0" role="group" aria-label="Your fish tank. Click it to drop fish food.">'
+  return '<div class="tank" id="tank" tabindex="0" role="group" aria-label="Your fish tank. Click it to drop fish food.">'
     + '<div id="tankScene"></div><div id="tankFish"></div></div>'
-    + `<p class="note aq-hint">${ico('i-fish')} Click the tank to drop fish food!</p></div>`
-    + '<div class="aq-side" id="aqSide"></div>'
-    + '<div class="aq-lower"><div role="tablist" class="tabs" id="aqTabs" aria-label="Aquarium"></div><div id="aqPanel"></div></div>'
-    + '</div>';
+    + '<div class="aq-hud"><div class="aq-pill" id="aqPill"></div>'
+    + `<div class="aq-btns"><button type="button" id="aqEdit" aria-expanded="false" aria-controls="aqSheet">${ico('i-tools')}<span>Edit tank</span></button>`
+    + `<button type="button" class="secondary" id="aquariumDone"><svg aria-hidden="true" width="20" height="20"><use href="#i-back"/></svg><span>Back to fishing</span></button></div></div>`
+    + `<p class="aq-hint">${ico('i-fish')} Click the tank to drop fish food! (Sometimes it is coffee.)</p>`
+    + '<div class="aq-sheet" id="aqSheet" role="region" aria-label="Edit your tank" hidden>'
+    + '<div class="aq-sheet-head"><div id="aqSlots"></div>'
+    + `<button type="button" id="aqSheetClose">${ico('i-check')}<span>Done</span></button></div>`
+    + '<div role="tablist" class="tabs" id="aqTabs" aria-label="Aquarium"></div><div id="aqPanel"></div></div>';
+}
+
+/** The small slot counter that stays on the tank. */
+export function pillHtml({ used, slots }) {
+  return `${ico('i-fish')} <b>${used} / ${slots}</b> <span class="pill-label">fish</span>`;
 }
 
 /** The fish slots: how many are used, and the bar toward the next one. */
@@ -117,17 +135,6 @@ export function slotsHtml({ used, progress }) {
     + `<div class="pips" aria-hidden="true">${pips}</div>`
     + `<div class="xp-row"><div class="xpbar big" role="progressbar" aria-label="Progress to the next fish slot" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(progress.fraction * 100)}"><i style="width:${Math.round(progress.fraction * 100)}%"></i></div></div>`
     + `<p class="note">${text}</p></div>`;
-}
-
-const slider = (key, label, value) =>
-  `<div class="aq-slider"><label for="aq-${key}">${label} <output id="aq-${key}-out" for="aq-${key}">${value}%</output></label>`
-  + `<div class="sl-row"><button type="button" class="sl-btn" data-slider="${key}" data-dir="-1" aria-label="Smaller ${label.toLowerCase()}">\u2212</button>`
-  + `<input type="range" id="aq-${key}" data-key="${key}" min="${SCALE_MIN}" max="${SCALE_MAX}" step="${SCALE_STEP}" value="${value}" aria-label="${label}">`
-  + `<button type="button" class="sl-btn" data-slider="${key}" data-dir="1" aria-label="Bigger ${label.toLowerCase()}">+</button></div></div>`;
-
-/** The two sliders for fish size and speed. Rendered once; dragging updates them in place. */
-export function slidersHtml(tank) {
-  return `<div class="aq-sliders">${slider('size', 'Fish size', tank.size)}${slider('speed', 'Fish speed', tank.speed)}</div>`;
 }
 
 export function aquariumTabsHtml(tab) {
