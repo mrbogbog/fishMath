@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Angler cosmetics gallery</title>
+<style>
+  body { margin: 0; padding: 20px; background: #1b0b3a; color: #fff; font: 15px/1.4 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif; }
+  h1 { font-family: 'Arial Black', Impact, sans-serif; text-transform: uppercase; }
+  h2 { margin: 28px 0 4px; color: #ffe14d; font-family: 'Arial Black', Impact, sans-serif; text-transform: uppercase; }
+  p { color: #d7c6ff; margin: 0 0 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .card { background: #2d1463; border: 3px solid #fff; border-radius: 14px; padding: 8px; text-align: center; }
+  .art { height: 130px; background: linear-gradient(#3ee0ff, #2b7bff); border: 3px solid #1b0b3a; border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .art svg { height: 100%; width: 100%; }
+  .name { font-weight: 800; margin-top: 6px; }
+  .stars { color: #ffe14d; font-size: 13px; }
+  .sw { display: inline-block; width: 22px; height: 22px; border-radius: 50%; border: 3px solid #fff; margin: 2px; }
+  .full { height: 260px; max-width: 300px; }
+</style>
+</head>
+<body>
+<h1>Angler cosmetics</h1>
+<p>Every item in <code>src/cosmetic-items.js</code>, drawn on the default look. Items go from simple (left) to intricate (right); the number is the stars needed to unlock. The first three in each group are free.</p>
+<div id="root"></div>
+<script type="module">
+  import { ITEMS } from '../src/cosmetic-items.js';
+  import { SLOTS, PALETTES, defaultLook, equip } from '../src/cosmetics.js';
+  import { anglerPicture } from '../src/angler.js';
+
+  const VIEW = { hair: '8 14 124 112', hat: '28 0 100 88', coat: '26 62 104 104', boots: '6 118 152 80', pole: '84 24 118 112' };
+  const root = document.getElementById('root');
+  const look0 = defaultLook();
+  let html = '<h2>Everything at once</h2><div class="grid">';
+  for (const [i, label] of ['The default look', 'Wizard, shark and rocket boots', 'Pirate through and through', 'Golden everything'].entries()) {
+    let look = defaultLook();
+    const wear = [[], [['hat', 'wizard'], ['coat', 'shark-suit'], ['boots', 'rocket-boots'], ['pole', 'magic-wand'], ['hair', 'mohawk']], [['hat', 'pirate'], ['coat', 'pirate-coat'], ['boots', 'pirate-pants'], ['pole', 'trident'], ['hair', 'braid']], [['hat', 'viking'], ['coat', 'super-cape'], ['boots', 'knight-armor'], ['pole', 'golden'], ['hair', 'mermaid-waves']]][i];
+    for (const [slot, id] of wear) look = equip(look, slot, id, 999);
+    html += `<div class="card"><div class="art" style="height:230px">${anglerPicture(look, { label })}</div><div class="name">${label}</div></div>`;
+  }
+  html += '</div>';
+  for (const slot of SLOTS) {
+    html += `<h2>${slot.label} (${ITEMS[slot.id].length})</h2><div class="grid">`;
+    for (const item of ITEMS[slot.id]) {
+      let look = equip(look0, slot.id, item.id, 999);
+      if (slot.id === 'hair') look = equip(look, 'hat', null, 0); // show the hair without a hat on top
+      html += `<div class="card"><div class="art">${anglerPicture(look, { viewBox: VIEW[slot.id], label: item.name })}</div><div class="name">${item.name}</div><div class="stars">${item.stars === 0 ? 'Free' : '★ ' + item.stars}</div></div>`;
+    }
+    html += '</div>';
+  }
+  html += '<h2>Colors</h2>';
+  for (const [key, list] of Object.entries(PALETTES)) {
+    html += `<p>${key}: ${list.map((c) => `<span class="sw" title="${c.name}" style="background:${c.hex}"></span>`).join('')}</p>`;
+  }
+  root.innerHTML = html;
+</script>
+</body>
+</html>

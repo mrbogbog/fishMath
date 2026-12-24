@@ -97,7 +97,7 @@ export function capsule(x1, y1, x2, y2, r) {
   const ny = (dx / len) * r;
   return `M ${n(x1 + nx)} ${n(y1 + ny)} L ${n(x2 + nx)} ${n(y2 + ny)} A ${r} ${r} 0 0 0 ${n(x2 - nx)} ${n(y2 - ny)} L ${n(x1 - nx)} ${n(y1 - ny)} A ${r} ${r} 0 0 0 ${n(x1 + nx)} ${n(y1 + ny)} Z`;
 }
-const ellipse = (cx, cy, rx, ry) => `M ${n(cx - rx)} ${cy} a ${rx} ${ry} 0 1 0 ${n(rx * 2)} 0 a ${rx} ${ry} 0 1 0 ${n(-rx * 2)} 0 Z`;
+export const ellipse = (cx, cy, rx, ry) => `M ${n(cx - rx)} ${cy} a ${rx} ${ry} 0 1 0 ${n(rx * 2)} 0 a ${rx} ${ry} 0 1 0 ${n(-rx * 2)} 0 Z`;
 
 // ---------- the angler ----------
 

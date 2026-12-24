@@ -188,6 +188,43 @@
     table.stats th, table.stats td { padding: 3px 12px 3px 0; text-align: left; }
     table.stats th { color: #d7c6ff; font-weight: 600; }
 
+
+    /* Dress-up screen */
+    .card.wide { max-width: 940px; }
+    .dress { display: grid; grid-template-columns: 220px 1fr; gap: 18px; align-items: start; }
+    .dress-preview { text-align: center; position: sticky; top: 0; }
+    .dress-art { background: linear-gradient(#3ee0ff, #2b7bff 58%, #4b2bd9); border: 4px solid #1b2a35; border-radius: 16px; box-shadow: 0 5px 0 #0d0520; padding: 6px; }
+    .dress-art svg { display: block; width: 100%; height: auto; }
+    .dress-stars { margin: 10px 0 2px; font-size: 20px; font-weight: 900; color: #ffe14d; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .tab { min-height: 44px; padding: 6px 14px; border-radius: 12px; background: #1b0b3a; color: #ffffff; border: 3px solid #d7c6ff; font-weight: 800; }
+    .tab[aria-selected="true"] { background: #ffe14d; color: #1b0b3a; border-color: #ffffff; }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+    .tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; background: #3a1a7c; color: #ffffff; border: 3px solid #d7c6ff; border-radius: 14px; box-shadow: none; }
+    .tile.on { border-color: #ffe14d; background: #4b2a96; box-shadow: 0 0 0 3px #ffe14d; }
+    .tile.locked { cursor: not-allowed; background: #241052; }
+    .tile.locked .tile-art svg { filter: brightness(0); opacity: 0.4; }
+    .tile-art { width: 100%; height: 84px; display: flex; align-items: center; justify-content: center; background: linear-gradient(#3ee0ff, #2b7bff); border: 3px solid #1b2a35; border-radius: 10px; overflow: hidden; }
+    .tile-art svg { width: 100%; height: 100%; }
+    .tile-art.none { font-size: 38px; color: #1b0b3a; }
+    .tile-name { font-weight: 800; font-size: 14px; line-height: 1.15; }
+    .tile-sub { font-size: 12.5px; color: #d7c6ff; }
+    .tile.on .tile-sub { color: #ffe14d; font-weight: 800; }
+    .tile-new { position: absolute; top: -6px; right: -4px; z-index: 1; background: #ffe14d; color: #1b0b3a; font-weight: 900; font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 2px solid #1b0b3a; }
+    .color-row { margin-bottom: 14px; }
+    .color-label { font-weight: 800; color: #d7c6ff; margin-bottom: 6px; }
+    .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+    .swatch { width: 48px; height: 48px; min-height: 48px; padding: 0; border-radius: 50%; border: 4px solid #1b2a35; box-shadow: 0 0 0 2px #d7c6ff; display: grid; place-items: center; }
+    .swatch.on { box-shadow: 0 0 0 4px #ffe14d; }
+    .swatch.on::after { content: "\2713"; font-size: 24px; font-weight: 900; color: #ffffff; -webkit-text-stroke: 1.2px #1b2a35; }
+    #starsChip { margin-left: 6px; padding-left: 8px; border-left: 2px solid #d7c6ff; }
+    @media (max-width: 640px) {
+      .dress { grid-template-columns: 1fr; gap: 8px; }
+      .dress-preview { position: sticky; top: 34px; z-index: 1; display: flex; align-items: center; gap: 12px; text-align: left; background: #2d1463; padding: 6px 0; }
+      .dress-art { flex: none; width: 104px; padding: 3px; border-width: 3px; }
+      .dress-stars { margin: 0; }
+    }
+
     /* Whole window is the pond: a corner menu button, a caught counter, a hint pill, and a side drawer. */
     #stage > .float { position: absolute; z-index: 6; }
     #chip { font-family: inherit; color: #ffffff; cursor: pointer; left: max(10px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); display: flex; gap: 6px; align-items: center; min-height: 36px; padding: 2px 12px; background: #2d1463; border: 3px solid #ffffff; border-radius: 14px; box-shadow: 0 3px 0 #0d0520; font-weight: 800; font-size: 15px; max-width: calc(100% - 90px); }
@@ -246,6 +283,7 @@
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
     <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z" fill="#ffe14d" stroke="#1b2a35" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 6l4 4" stroke="#1b2a35" stroke-width="1.6"/></symbol>
+    <symbol id="i-hat" viewBox="0 0 24 24"><path d="M6 15c0-6 2.5-9 6-9s6 3 6 9z" fill="#ffe14d" stroke="#1b2a35" stroke-width="1.6" stroke-linejoin="round"/><path d="M2.5 16.5c3-1.6 16-1.6 19 0 0 2-19 2-19 0z" fill="#ff3d81" stroke="#1b2a35" stroke-width="1.6" stroke-linejoin="round"/></symbol>
     <symbol id="i-bars" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" fill="none"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" fill="none"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor" stroke="#1b2a35" stroke-width="1.6" stroke-linejoin="round"/></symbol>
@@ -256,7 +294,7 @@
   </defs></svg>
   <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
   <div id="stage">
-    <button type="button" id="chip" class="float" aria-live="polite" aria-label="Caught fish. Open the collection"><svg width="20" height="20" aria-hidden="true"><use href="#i-fish"/></svg><span id="caught">Caught <b>0</b></span></button>
+    <button type="button" id="chip" class="float" aria-live="polite" aria-label="Caught fish. Open the collection"><svg width="20" height="20" aria-hidden="true"><use href="#i-fish"/></svg><span id="caught">Caught <b>0</b></span><span id="starsChip" aria-hidden="true">★ <b>0</b></span></button>
     <div id="hintPill" class="float" role="status"><span id="statusText"></span></div>
     <button type="button" id="btnMenu" class="float" aria-label="Menu" aria-expanded="false" aria-controls="drawer"><svg class="bars" aria-hidden="true"><use href="#i-bars"/></svg><svg class="x" aria-hidden="true"><use href="#i-x"/></svg></button>
     <div id="dim" hidden></div>
@@ -264,6 +302,7 @@
       <h2>Menu</h2>
       <button type="button" class="mi play" id="drawerPlay"><svg aria-hidden="true"><use href="#i-play"/></svg><span>Play on</span></button>
       <button type="button" class="mi" id="btnCollection"><svg aria-hidden="true"><use href="#i-fish"/></svg><span>Collection</span> <span id="newBadge" class="badge" hidden>0</span></button>
+      <button type="button" class="mi" id="btnDress"><svg aria-hidden="true"><use href="#i-hat"/></svg><span>Dress up</span> <span id="dressBadge" class="badge" hidden>0</span></button>
       <button type="button" class="mi" id="drawerSwitch"><svg aria-hidden="true"><use href="#i-fish"/></svg><span>Switch player</span></button>
       <button type="button" class="mi" id="btnSettings"><svg aria-hidden="true"><use href="#i-sliders"/></svg><span>Settings</span></button>
       <button type="button" class="mi" id="drawerSound" aria-pressed="true"><svg aria-hidden="true"><use href="#i-sound"/></svg><span>Sound</span><span class="state" id="soundState">On</span></button>
@@ -314,6 +353,7 @@
       <div class="actions">
         <button type="button" class="big" id="menuPlay">Play</button>
         <button type="button" class="secondary" id="menuCollection">Collection</button>
+        <button type="button" class="secondary" id="menuDress">Dress up</button>
         <button type="button" class="secondary" id="menuSettings">Settings (for parents)</button>
       </div>
     </div>
@@ -393,6 +433,14 @@
       <h2 id="collectionTitle">Fish collection</h2>
       <div id="collectionBody"></div>
       <div class="actions"><button type="button" id="collectionDone">Back to fishing</button></div>
+    </div>
+  </section>
+
+  <section class="screen" role="dialog" aria-modal="true" id="screen-customize" hidden aria-labelledby="customizeTitle">
+    <div class="card wide">
+      <h2 id="customizeTitle">Dress up</h2>
+      <div class="dress" id="customizeBody"></div>
+      <div class="actions"><button type="button" id="customizeDone">Done</button></div>
     </div>
   </section>
 

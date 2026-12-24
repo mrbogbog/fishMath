@@ -42,6 +42,7 @@ Prints sample questions with their answer choices. Options: `--level`, `--ops ad
 | `/?seed=123` | The same pond every time (the seed controls fish and questions) |
 | `/?debug` | Adds a "Hitboxes" checkbox that draws bite and magnet areas, and exposes `window.__game` in the console (development only) |
 | `/debug/fish.html` | Every fish at in-game scale, with animation, flip and grayscale toggles |
+| `/design/cosmetics.html` | A gallery of every hat, hairstyle, coat, boots and rod, with the stars each one needs |
 | `/design/menu-proposals.html` | Four mock menus for the corner menu button (A, the side drawer, was chosen and built), with a vote form |
 | `/design/popup-proposals.html` | Eight working proposals for the fishing pop-up (look, entrance animation and progress style), phone-sized, with a vote form |
 | `/design/proposals.html` | Four visual-style proposals each for the interface, the angler and the fish, with a vote form for testers |
@@ -65,6 +66,8 @@ Notes: all paths are relative, so the project sub-path works. `.nojekyll` stops 
 5. Fish swim across the pond from one side to the other and leave. New ones arrive at random, about ten in view on average, and small fish are more common than large ones. There are no rounds. Catches go into the **Collection**.
 
 Three players share one device, each with their own settings, collection and progress. Pick one on the start screen, or use **Switch player** in the menu. Settings are behind a short grown-up question and also hold the player's name, a reset and a progress view.
+
+**Dress up and stars.** Every catch earns stars (1 for a common fish, 2 for uncommon, 3 for rare). Stars unlock cosmetics for the angler: hairstyles, hats, coats, boots (with pants) and fishing rods, 15 of each, from simple to wild. Three of each are free to start, and skin, hair and eye colors can always be changed. Open **Dress up** from the menu. Stars come only from catching fish, never from how well the math went, and cosmetics never change how the game plays. To add an item, append it to its list in `src/cosmetic-items.js` (see the notes at the top of that file) and look at it in `/design/cosmetics.html`.
 
 Settings (saved per player on the device): math level, operations, number of answer buttons, Relaxed Mode (the fish never pulls back), steering help, sound and volume, read-aloud, and how often to suggest a break.
 
@@ -108,7 +111,8 @@ On a touch screen, put a finger on the water to cast, keep it down and drag to s
 | `src/questions.js`, `presets.js` | Question and distractor generator, level definitions |
 | `src/hook.js`, `swim.js`, `world.js` | Hook state machine, fish swimming, bite, catch and release |
 | `src/fish-render.js`, `fish-schema.js`, `fish.json` | Procedural fish drawing, config validation, the roster |
-| `src/art.js` | Arcade Pop painter: styled fish and the customizable angler (also used by the design page) |
+| `src/art.js` | Arcade Pop painter: styled fish and the original angler (also used by the design page) |
+| `src/cosmetic-items.js`, `cosmetics.js`, `angler.js`, `customize-view.js` | The cosmetics: 15 items in each of 5 slots (add yours in `cosmetic-items.js`), unlock and look logic, the layered angler, the dress-up screen |
 | `src/scene-art.js`, `camera.js`, `scene.json` | Background and angler art (the angler is placed from `scene.angler`), the fight camera, scene tuning |
 | `src/settings.js`, `collection.js`, `collection-view.js`, `storage.js` | Settings, the collection, and saving to `localStorage` |
 | `src/audio.js`, `speech.js`, `color.js` | Sound effects, read-aloud, and the contrast and color-blindness tools used by tests |

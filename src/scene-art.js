@@ -3,7 +3,8 @@
 // Deterministic: the same scene config always gives the same picture.
 
 import { createRng } from './rng.js';
-import { characterParts, CHAR_VARIANTS, CHAR_ROD_TIP, CHAR_FLOOR } from './art.js';
+import { CHAR_ROD_TIP, CHAR_FLOOR } from './art.js';
+import { anglerParts } from './angler.js';
 
 const n = (v) => Math.round(v * 10) / 10;
 const OUTLINE = '#1b2a35';
@@ -102,8 +103,8 @@ export function sceneBackgroundSvg(scene) {
   return out.join('');
 }
 
-/** The dock and the angler, with the rod ending at scene.hook.rodTip. Draw in front of the water. */
-export function anglerSvg(scene) {
+/** The dock and the angler (wearing `look`), with the rod ending at scene.hook.rodTip. Draw in front of the water. */
+export function anglerSvg(scene, look) {
   const S = scene.surfaceY;
   const deck = scene.angler.deckY;
   const out = [];
@@ -114,7 +115,7 @@ export function anglerSvg(scene) {
   out.push(`<rect x="${-EX}" y="${deck}" width="${250 + EX}" height="16" fill="none" ${line}/>`);
 
   const { tx, ty, k } = anglerPlacement(scene);
-  const { defs, body } = characterParts('arcade', CHAR_VARIANTS[0], { dock: false, line: false });
+  const { defs, body } = anglerParts(look, { dock: false, line: false });
   out.push(`<defs>${defs}</defs><g class="idle"><g transform="translate(${n(tx)} ${n(ty)}) scale(${k})">${body}</g></g>`);
   return out.join('');
 }

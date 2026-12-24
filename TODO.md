@@ -85,9 +85,10 @@ Do this before progression, so stars and cosmetics have somewhere to live.
 
 Build the layered character first; stars and unlocks sit on top of it.
 
-- [ ] **Layered character with customization:** slots for hair, hat, coat, boots, pants and rod with shared anchor points; palette choices for skin, hair and eye color; a customization screen; item ids saved in the profile.
-- [ ] **Progression:** catching fish gives stars; more stars unlock cosmetics. Cosmetics never change gameplay, and unlocks never depend on math performance.
-- [ ] **Cosmetics content:** outfits and hats, rod and reel skins, bobber styles, boat or dock designs.
+- [x] **Layered character with customization:** five item slots (hair, hat, coat, boots with pants, fishing pole) drawn on shared anchor points (`src/angler.js`, `src/cosmetic-items.js`), skin, hair and eye colors from palettes, a Dress up screen (menu and drawer), and the look saved per player. Pants are part of the boots slot.
+- [x] **Progression:** catching fish gives stars (1, 2 or 3 by rarity, set in `tuning.json`); stars unlock cosmetics, shown on the catch banner, the corner counter and a "NEW" flag in the Dress up screen. Stars are worked out from the collection, so they cannot drift. Cosmetics never change gameplay, and unlocks never depend on math performance.
+- [x] **Cosmetics content (first set):** 15 each of hats, hairstyles, coats, boots and rods (75 items, three free per slot), from simple to intricate and from fishing gear to silly. Gallery at `/design/cosmetics.html`.
+- [ ] **More cosmetics content:** bobber styles, boat or dock designs, optional recoloring of items, more colors for skin, hair and eyes. Retune the star costs after playtesting (see `STAR_CURVE` in `cosmetic-items.js`).
 - [ ] **The aquarium:** display caught fish and decorations.
 
 **Checkpoint:** a child earns stars, unlocks a hat, and sees it on the dock the next day.

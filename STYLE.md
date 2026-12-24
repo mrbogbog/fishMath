@@ -39,7 +39,7 @@ Chosen by tester vote on `design/proposals.html` (interface D, character D, fish
 - **Shading:** each shape has three bands. Top 34% lightened 35%, middle the base color, bottom 26% darkened 25%.
 - **Eyes:** 25% larger than a realistic proportion, white with a colored iris, dark pupil and a white highlight.
 - **Face:** simple brow, small nose bump, a smile, a soft pink cheek. Same face on every costume.
-- **Customization slots:** skin, hair color and eye color are palette choices. Hair style (short, curly, long), hat (bucket, cap, straw), coat, pants, boots and rod are swappable items. Every item must use the shared anchor points of the base figure so any combination fits.
+- **Customization slots:** skin, hair color and eye color are palette choices. Hair style, hat, coat, boots (which include the pants) and rod are swappable items, 15 of each (three free), listed from simple to intricate in `src/cosmetic-items.js`. Every item must use the shared anchor points of the base figure so any combination fits, use the same outline and cel shading as the rest of the figure, and keep any pattern clipped to its shape. Rods are at least 3 units thick so their color shows inside the outline.
 - **Scale:** a small figure on the dock, about 10 to 15% of the scene height.
 
 ## Fish

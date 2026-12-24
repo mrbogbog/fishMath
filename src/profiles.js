@@ -3,6 +3,7 @@
 
 import { DEFAULT_SETTINGS, sanitizeSettings } from './settings.js';
 import { emptyCollection, sanitizeCollection } from './collection.js';
+import { defaultLook, sanitizeLook } from './cosmetics.js';
 
 export const PROFILE_COUNT = 3;
 export const NAME_MAX = 12;
@@ -73,7 +74,7 @@ export function topMissed(stats, n = 5) {
 }
 
 export function defaultProfile(id) {
-  return { id, name: defaultName(id), settings: sanitizeSettings(DEFAULT_SETTINGS), collection: emptyCollection(), stats: emptyStats() };
+  return { id, name: defaultName(id), settings: sanitizeSettings(DEFAULT_SETTINGS), collection: emptyCollection(), stats: emptyStats(), look: defaultLook(), seenStars: 0 };
 }
 
 export function sanitizeProfile(raw, id, validSpeciesIds) {
@@ -84,6 +85,8 @@ export function sanitizeProfile(raw, id, validSpeciesIds) {
     settings: sanitizeSettings(r.settings),
     collection: sanitizeCollection(r.collection, validSpeciesIds),
     stats: sanitizeStats(r.stats),
+    look: sanitizeLook(r.look),
+    seenStars: count(r.seenStars),
   };
 }
 

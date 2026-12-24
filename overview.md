@@ -312,3 +312,4 @@ Nothing may change hook radius, drain rate, or any mechanic.
 | Per-child data | None; single account, no tracking |
 | Location unlock thresholds | All unlocked for now |
 | Image assets | Procedural fish and backgrounds generated in code |
+| Cosmetics and stars | Stars from catches (1/2/3 by rarity, never from math accuracy) unlock 75 angler items: 5 slots (hair, hat, coat, boots with pants, pole) x 15, three free each. Item colors are fixed; only skin, hair and eyes are recolorable. Stars are derived from the collection. |

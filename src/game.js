@@ -17,6 +17,8 @@ import { collectionHtml } from './collection-view.js';
 import { createStore } from './storage.js';
 import { addPlayTime, recordAnswer, sanitizeName, defaultName, emptyStats, parentChallenge, updateProfile } from './profiles.js';
 import { statsHtml } from './stats-view.js';
+import { starsFromCollection, fitLook, equip, setColor, newlyUnlocked } from './cosmetics.js';
+import { customizeHtml } from './customize-view.js';
 import { createAudio } from './audio.js';
 import { createSpeaker, fullQuestionSpeech } from './speech.js';
 import { createRng } from './rng.js';
@@ -34,7 +36,6 @@ const fishLayer = $('fishLayer');
 const lineLayer = $('lineLayer');
 const debugLayer = $('debugLayer');
 $('background').innerHTML = sceneBackgroundSvg(scene);
-$('angler').innerHTML = anglerSvg(scene);
 
 // --- Saved state: settings and the collection ---
 let storage = null;
@@ -64,11 +65,21 @@ function applyFishScale() {
 }
 applyFishScale();
 let collection = startProfile.collection;
+
+// Progression: catching fish earns stars, stars unlock cosmetics (see cosmetics.js). Stars are worked out from the collection.
+const starsPerRarity = tuning.progression.starsPerRarity;
+const currentStars = () => starsFromCollection(collection, roster, starsPerRarity);
+let look = fitLook(startProfile.look, currentStars());
+let seenStars = startProfile.seenStars; // stars when the dress-up screen was last closed, to flag new items
+const drawAngler = () => {
+  $('angler').innerHTML = anglerSvg(scene, look);
+};
+drawAngler();
 /** Save everything: the active player's live data goes back into their profile first. */
 let unsavedSeconds = 0; // play time since the last save
 function persist() {
   unsavedSeconds = 0;
-  state = updateProfile({ ...state, activeId }, activeId, { name: profileName, settings, collection, stats });
+  state = updateProfile({ ...state, activeId }, activeId, { name: profileName, settings, collection, stats, look, seenStars });
   store.save(state);
 }
 
@@ -132,11 +143,16 @@ function newWorld() {
 if (params.has('debug')) $('debugRow').hidden = false;
 
 // --- Screens ---
-const SCREEN_IDS = ['menu', 'gate', 'settings', 'collection', 'break'];
+const SCREEN_IDS = ['menu', 'gate', 'settings', 'collection', 'customize', 'break'];
 let screenBeforeSettings = null; // where "Done" returns to
 let focusReturn = null;
 function showScreen(name) {
   if (name && !screen) focusReturn = document.activeElement;
+  if (screen === 'customize' && name !== 'customize') {
+    seenStars = currentStars(); // the new items have been seen
+    persist();
+  }
+  if (name === 'customize') renderCustomize();
   if (name === 'collection') {
     $('collectionBody').innerHTML = collectionHtml(collection, roster);
     collection = markAllSeen(collection);
@@ -250,12 +266,54 @@ function switchProfile(id) {
   profileName = p.name;
   stats = p.stats;
   collection = p.collection;
+  look = fitLook(p.look, currentStars());
+  seenStars = p.seenStars;
+  drawAngler();
   carriedMissed = [];
   lastHeader = '';
   playSeconds = 0;
   applySettings(p.settings); // also saves, so the new active player is remembered
   world = newWorld();
 }
+
+// --- Dress up ---
+let dressTab = 'hair';
+function renderCustomize(focus = null) {
+  $('customizeBody').innerHTML = customizeHtml({ look, stars: currentStars(), seenStars, tab: dressTab });
+  if (focus) $('customizeBody').querySelector(focus)?.focus();
+}
+function changeLook(next) {
+  look = next;
+  drawAngler();
+  persist();
+}
+$('customizeBody').addEventListener('click', (e) => {
+  const tab = e.target.closest('.tab');
+  const tile = e.target.closest('.tile');
+  const swatch = e.target.closest('.swatch');
+  if (tab) {
+    dressTab = tab.dataset.tab;
+    renderCustomize(`.tab[data-tab="${dressTab}"]`);
+  } else if (tile) {
+    if (tile.getAttribute('aria-disabled') === 'true') return; // still locked
+    changeLook(equip(look, tile.dataset.slot, tile.dataset.item || null, currentStars()));
+    audio.play('click');
+    renderCustomize(`.tile[data-slot="${tile.dataset.slot}"][data-item="${tile.dataset.item}"]`);
+  } else if (swatch) {
+    changeLook(setColor(look, swatch.dataset.color, swatch.dataset.hex));
+    audio.play('click');
+    renderCustomize(`.swatch[data-color="${swatch.dataset.color}"][data-hex="${swatch.dataset.hex}"]`);
+  }
+});
+$('customizeBody').addEventListener('keydown', (e) => {
+  const tab = e.target.closest?.('.tab');
+  if (!tab || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+  const tabs = [...$('customizeBody').querySelectorAll('.tab')];
+  const next = tabs[(tabs.indexOf(tab) + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+  dressTab = next.dataset.tab;
+  e.preventDefault();
+  renderCustomize(`.tab[data-tab="${dressTab}"]`);
+});
 
 // Settings are for parents: a grown-up question stands in the way of small fingers.
 let gateChallenge = null;
@@ -301,6 +359,7 @@ function backFromScreen() {
 
 $('menuPlay').addEventListener('click', closeScreen);
 $('menuCollection').addEventListener('click', () => openFrom('collection'));
+$('menuDress').addEventListener('click', () => openFrom('customize'));
 $('chip').addEventListener('click', () => openFrom('collection'));
 $('menuSettings').addEventListener('click', openSettingsGated);
 
@@ -327,10 +386,12 @@ $('drawerHints').addEventListener('click', () => {
   setDrawer(false);
 });
 $('btnCollection').addEventListener('click', () => { setDrawer(false); openFrom('collection'); });
+$('btnDress').addEventListener('click', () => { setDrawer(false); openFrom('customize'); });
 $('btnSettings').addEventListener('click', () => { setDrawer(false); openSettingsGated(); });
 $('drawerSwitch').addEventListener('click', () => { setDrawer(false); showScreen('menu'); });
 $('settingsDone').addEventListener('click', backFromScreen);
 $('collectionDone').addEventListener('click', backFromScreen);
+$('customizeDone').addEventListener('click', backFromScreen);
 $('breakContinue').addEventListener('click', () => {
   playSeconds = 0;
   closeScreen();
@@ -342,7 +403,7 @@ $('breakDone').addEventListener('click', () => {
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && drawerOpen) setDrawer(false);
   else if (e.key === 'Escape' && screen === 'gate') cancelGate();
-  else if (e.key === 'Escape' && (screen === 'settings' || screen === 'collection')) backFromScreen();
+  else if (e.key === 'Escape' && (screen === 'settings' || screen === 'collection' || screen === 'customize')) backFromScreen();
 });
 
 // --- Settings form ---
@@ -426,10 +487,13 @@ $('setVolume').addEventListener('input', (e) => {
 $('setVolume').addEventListener('change', () => audio.play('correct')); // a sample at the new volume
 
 $('resetProgress').addEventListener('click', () => {
-  if (!window.confirm(`Start ${profileName} over? Their fish collection and progress are erased. Their settings stay.`)) return;
+  if (!window.confirm(`Start ${profileName} over? Their fish collection, stars and unlocked outfits are erased. Their settings stay.`)) return;
   collection = emptyCollection();
   stats = emptyStats();
   carriedMissed = [];
+  look = fitLook(look, 0); // stars are gone, so back to the starter outfits (colors stay)
+  seenStars = 0;
+  drawAngler();
   persist();
   syncSettingsForm();
 });
@@ -653,7 +717,11 @@ function drawBanner() {
   if (caught) {
     const count = collection.counts[species.id] ?? 1; // already includes this catch
     $('bannerTitle').textContent = `You caught a ${species.name}!`;
-    $('bannerSub').textContent = count === 1 ? 'New fish!' : `You have caught ${count} ${species.name} so far.`;
+    const gained = starsPerRarity[species.rarity] ?? 1;
+    const total = currentStars();
+    const unlocked = newlyUnlocked(total - gained, total);
+    const names = unlocked.slice(0, 2).map((u) => u.item.name).join(' and ') + (unlocked.length > 2 ? ` and ${unlocked.length - 2} more` : '');
+    $('bannerSub').textContent = `${count === 1 ? 'New fish!' : `You have caught ${count} ${species.name} so far.`} +${gained} \u2605${unlocked.length ? ` New to wear: ${names}!` : ''}`;
     const fish = hookedFish(world);
     if (fish && !reduceMotion()) spawnConfetti(fish.x, fish.y);
   } else {
@@ -721,10 +789,16 @@ function updateStatus() {
   document.body.classList.toggle('fighting', fighting); // the pop-up takes over: no corner button, counter or hint
   $('statusText').textContent = fighting ? '' : STATUS[world.hook.phase] ?? '';
   const unseen = collection.unseen.length;
-  const header = `${world.caught.length}|${unseen}`;
+  const stars = currentStars();
+  const fresh = newlyUnlocked(seenStars, stars).length;
+  const header = `${world.caught.length}|${unseen}|${stars}|${fresh}`;
   if (header !== lastHeader) {
     lastHeader = header;
     $('caught').innerHTML = `Caught <b>${world.caught.length}</b>`;
+    $('starsChip').innerHTML = `\u2605 <b>${stars}</b>`;
+    $('chip').setAttribute('aria-label', `Caught ${world.caught.length} fish and ${stars} stars. Open the collection`);
+    $('dressBadge').hidden = fresh === 0;
+    $('dressBadge').textContent = String(fresh);
     $('newBadge').hidden = unseen === 0;
     $('newBadge').textContent = String(unseen);
   }
@@ -916,6 +990,9 @@ if (params.has('debug')) window.__game = {
   get session() { return session; },
   set session(s) { session = s; },
   set generator(g) { generator = g; },
+  get collection() { return collection; },
+  set collection(c) { collection = c; },
+  get look() { return look; },
   get settings() { return settings; },
   get collection() { return collection; },
   get screen() { return screen; },

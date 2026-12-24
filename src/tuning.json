@@ -16,5 +16,8 @@
     "hintSeconds": 2.0,
     "flashSeconds": 0.7,
     "resultSeconds": 2.6
+  },
+  "progression": {
+    "starsPerRarity": { "common": 1, "uncommon": 2, "rare": 3 }
   }
 }
