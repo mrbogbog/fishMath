@@ -1,17 +1,24 @@
 // The dress-up screen: a preview of the angler, tabs for each slot, and a grid of items (or color swatches).
 // Pure: returns HTML. game.js wires the clicks (every control carries data-* attributes).
 
-import { SLOTS, COLOR_KEYS, PALETTES, itemsFor, isUnlocked, nextUnlock } from './cosmetics.js';
+import { SLOTS, COLOR_KEYS, PALETTES, EVERYTHING, itemsFor, findItem, isUnlocked, nextUnlock } from './cosmetics.js';
 import { anglerPicture } from './angler.js';
 
 /** Which part of the angler each slot's tiles zoom in on. */
 const TILE_VIEW = { hair: '8 14 124 112', hat: '28 0 100 88', coat: '26 62 104 104', boots: '6 118 152 80', pole: '84 24 118 112' };
 
+/** A small picture of one item worn on the given look (used for unlock messages). */
+export function itemPreviewSvg(look, slot, id) {
+  const base = slot === 'hair' ? { ...look, items: { ...look.items, hat: null } } : look;
+  return anglerPicture({ ...base, items: { ...base.items, [slot]: id } }, { viewBox: TILE_VIEW[slot], label: findItem(slot, id)?.name ?? '' });
+}
+
 const wearing = (look, slot, id) => ({ ...look, items: { ...look.items, [slot]: id } });
 const isNew = (item, stars, seenStars) => item.stars > seenStars && item.stars <= stars;
 
-/** @param {{look: object, stars: number, seenStars: number, tab: string}} s */
-export function customizeHtml({ look, stars, seenStars, tab }) {
+/** @param {{look: object, stars: number, seenStars: number, tab: string, progress: {into: number, need: number, fraction: number}, unlockAll?: boolean}} s */
+export function customizeHtml({ look, stars, seenStars, tab, progress, unlockAll = false }) {
+  const open = unlockAll ? EVERYTHING : stars; // what counts as unlocked
   const tabs = [...SLOTS.map((s) => ({ id: s.id, label: s.label })), { id: 'colors', label: 'Colors' }];
   const tabButtons = tabs
     .map((t) => {
@@ -20,18 +27,21 @@ export function customizeHtml({ look, stars, seenStars, tab }) {
     })
     .join('');
 
-  const next = nextUnlock(stars);
+  const next = unlockAll ? null : nextUnlock(stars);
   const nextText = next
     ? `Next: ${next.item.name} at ${next.item.stars} stars (${next.item.stars - stars} to go)`
-    : 'You have unlocked everything. Wow!';
+    : unlockAll ? 'Everything is unlocked.' : 'You have unlocked everything. Wow!';
   const preview = `<div class="dress-preview"><div class="dress-art">${anglerPicture(look, { viewBox: '24 22 150 170' })}</div>`
-    + `<p class="dress-stars"><span aria-hidden="true">\u2605</span> <b>${stars}</b> ${stars === 1 ? 'star' : 'stars'}</p><p class="note">${nextText}</p></div>`;
+    + `<p class="dress-stars"><span aria-hidden="true">\u2605</span> <b>${stars}</b> ${stars === 1 ? 'star' : 'stars'}</p>`
+    + `<div class="xp-row"><div class="xpbar big" role="progressbar" aria-label="Experience toward the next star" aria-valuemin="0" aria-valuemax="${progress.need}" aria-valuenow="${progress.into}"><i style="width:${Math.round(progress.fraction * 100)}%"></i></div><span class="xp-text">${progress.into} / ${progress.need} XP</span></div>`
+    + `<p class="note">${nextText}</p>`
+    + '<button type="button" class="secondary" data-action="random"><svg aria-hidden="true" width="22" height="22"><use href="#i-dice"/></svg> Surprise me!</button></div>';
 
   return `${preview}<div class="dress-main"><div role="tablist" class="tabs" aria-label="What to change">${tabButtons}</div>`
-    + `<div role="tabpanel" class="tab-panel" aria-label="${tabs.find((t) => t.id === tab)?.label ?? ''}">${tab === 'colors' ? colorsHtml(look) : itemsHtml(look, stars, seenStars, tab)}</div></div>`;
+    + `<div role="tabpanel" class="tab-panel" aria-label="${tabs.find((t) => t.id === tab)?.label ?? ''}">${tab === 'colors' ? colorsHtml(look) : itemsHtml(look, open, stars, seenStars, tab)}</div></div>`;
 }
 
-function itemsHtml(look, stars, seenStars, slotId) {
+function itemsHtml(look, open, stars, seenStars, slotId) {
   const slot = SLOTS.find((s) => s.id === slotId);
   if (!slot) return '';
   const view = TILE_VIEW[slotId];
@@ -41,15 +51,15 @@ function itemsHtml(look, stars, seenStars, slotId) {
     tiles.push(`<button type="button" class="tile${on ? ' on' : ''}" data-slot="${slotId}" data-item="" aria-pressed="${on}" aria-label="No ${slot.label.toLowerCase()}"><span class="tile-art none" aria-hidden="true">\u2205</span><span class="tile-name">None</span><span class="tile-sub">${on ? 'Wearing' : 'Free'}</span></button>`);
   }
   for (const item of itemsFor(slotId)) {
-    const open = isUnlocked(item, stars);
+    const unlocked = isUnlocked(item, open);
     const on = look.items[slotId] === item.id;
-    const fresh = open && isNew(item, stars, seenStars);
+    const fresh = unlocked && isNew(item, stars, seenStars);
     // Hair is shown without a hat so you can see it.
     const tileLook = wearing(slotId === 'hair' ? wearing(look, 'hat', null) : look, slotId, item.id);
-    const sub = !open ? `\u2605 ${item.stars} to unlock` : on ? 'Wearing' : item.stars === 0 ? 'Free' : 'Unlocked';
-    const label = `${item.name}${open ? (on ? ', wearing' : '') : `, locked, needs ${item.stars} stars`}`;
+    const sub = !unlocked ? `\u2605 ${item.stars} to unlock` : on ? 'Wearing' : item.stars === 0 ? 'Free' : 'Unlocked';
+    const label = `${item.name}${unlocked ? (on ? ', wearing' : '') : `, locked, needs ${item.stars} stars`}`;
     tiles.push(
-      `<button type="button" class="tile${on ? ' on' : ''}${open ? '' : ' locked'}" data-slot="${slotId}" data-item="${item.id}" aria-pressed="${on}" ${open ? '' : 'aria-disabled="true"'} aria-label="${label}">`
+      `<button type="button" class="tile${on ? ' on' : ''}${unlocked ? '' : ' locked'}" data-slot="${slotId}" data-item="${item.id}" aria-pressed="${on}" ${unlocked ? '' : 'aria-disabled="true"'} aria-label="${label}">`
       + `${fresh ? '<span class="tile-new">NEW</span>' : ''}<span class="tile-art" aria-hidden="true">${anglerPicture(tileLook, { viewBox: view })}</span>`
       + `<span class="tile-name">${item.name}</span><span class="tile-sub">${sub}</span></button>`,
     );

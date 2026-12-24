@@ -874,13 +874,13 @@ const poles = [
 
 // ---------- the catalog ----------
 
-/** Default stars for the item at each position in a list: 0 for the three starters, then climbing. */
-export const STAR_CURVE = [0, 0, 0, 3, 6, 10, 15, 21, 28, 36, 45, 55, 67, 80, 95];
+/** Default star level for the item at each position in a list: 0 for the three starters, then climbing (one star level is 9 small catches). */
+export const STAR_CURVE = [0, 0, 0, 1, 2, 3, 4, 6, 8, 10, 13, 16, 20, 24, 28];
 export const STARTERS = 3;
 
 /** Staggers the lists so different slots do not all unlock on the same catch. */
 function withStars(list, slotIndex) {
-  return list.map((item, i) => ({ ...item, stars: item.stars ?? (i < STARTERS ? 0 : (STAR_CURVE[i] ?? STAR_CURVE.at(-1) + (i - STAR_CURVE.length + 1) * 15) + slotIndex) }));
+  return list.map((item, i) => ({ ...item, stars: item.stars ?? (i < STARTERS ? 0 : (STAR_CURVE[i] ?? STAR_CURVE.at(-1) + (i - STAR_CURVE.length + 1) * 4) + slotIndex) }));
 }
 
 /** @type {Record<string, {id: string, name: string, stars: number, draw?: Function, back?: Function, front?: Function, sleeve?: string, reel?: Function}[]>} */

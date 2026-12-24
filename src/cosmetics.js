@@ -90,11 +90,43 @@ export function setColor(look, key, hex) {
   return { ...look, colors: { ...look.colors, [key]: hex } };
 }
 
-/** Stars earned so far: every catch is worth the stars of its fish's rarity. A pure function of the collection. */
-export function starsFromCollection(collection, roster, starsPerRarity) {
+/** What counts as "everything unlocked" when a parent turns on Unlock all. */
+export const EVERYTHING = 1e6;
+
+/**
+ * Experience earned so far: every catch is worth the experience of its fish's size (bigger fish are worth more).
+ * A pure function of the collection, so it can never drift out of step with it.
+ * @param {{counts: Record<string, number>}} collection
+ * @param {{id: string, sizeClass: string}[]} roster
+ * @param {{xpPerSize: Record<string, number>}} progression
+ */
+export function experienceFromCollection(collection, roster, progression) {
   let total = 0;
-  for (const species of roster) total += (collection.counts[species.id] ?? 0) * (starsPerRarity[species.rarity] ?? 1);
+  for (const species of roster) total += (collection.counts[species.id] ?? 0) * (progression.xpPerSize[species.sizeClass] ?? 1);
   return total;
+}
+
+/** Turn experience into a star level, plus how far along the next one is. */
+export function starProgress(xp, progression) {
+  const need = progression.xpPerStar;
+  const stars = Math.floor(xp / need);
+  const into = xp - stars * need;
+  return { xp, stars, into, need, fraction: into / need };
+}
+
+/** Star level for a collection. Items unlock at star levels, never directly from a single catch. */
+export function starsFromCollection(collection, roster, progression) {
+  return starProgress(experienceFromCollection(collection, roster, progression), progression).stars;
+}
+
+/** A random outfit from everything unlocked (colors stay as they are). */
+export function randomOutfit(look, stars, rng = Math.random) {
+  const items = { ...look.items };
+  for (const slot of SLOTS) {
+    const open = itemsFor(slot.id).filter((i) => isUnlocked(i, stars));
+    if (open.length) items[slot.id] = open[Math.floor(rng() * open.length) % open.length].id;
+  }
+  return { ...look, items };
 }
 
 /** Everything that became available when the star total went from `before` to `after`. */

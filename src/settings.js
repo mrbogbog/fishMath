@@ -22,6 +22,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   fishScaleVersion: 2, // which size baseline fishScale was saved against (keep equal to FISH_SCALE.version)
   seenIntro: false, // the first-time hints (how to cast and steer) have been shown
   readAloud: false, // speak each question automatically (there is always a "Hear it" button too)
+  unlockAll: false, // every cosmetic is available without earning stars (a parent's choice)
+  seenStarTip: false, // the one-time note about stars and Dress up has been shown
 });
 
 /**
@@ -46,6 +48,8 @@ export function sanitizeSettings(raw) {
     fishScaleVersion: FISH_SCALE.version,
     seenIntro: typeof r.seenIntro === 'boolean' ? r.seenIntro : d.seenIntro,
     readAloud: typeof r.readAloud === 'boolean' ? r.readAloud : d.readAloud,
+    unlockAll: typeof r.unlockAll === 'boolean' ? r.unlockAll : d.unlockAll,
+    seenStarTip: typeof r.seenStarTip === 'boolean' ? r.seenStarTip : d.seenStarTip,
   };
 }
 

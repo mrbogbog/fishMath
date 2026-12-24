@@ -18,6 +18,7 @@
     "resultSeconds": 2.6
   },
   "progression": {
-    "starsPerRarity": { "common": 1, "uncommon": 2, "rare": 3 }
+    "xpPerSize": { "small": 1, "medium": 2, "large": 3 },
+    "xpPerStar": 9
   }
 }

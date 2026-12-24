@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import roster from '../src/fish.json' with { type: 'json' };
 import tuning from '../src/tuning.json' with { type: 'json' };
 import { ITEMS, STARTERS } from '../src/cosmetic-items.js';
-import { SLOTS, PALETTES, defaultLook, sanitizeLook, fitLook, equip, setColor, isUnlocked, findItem, starsFromCollection, newlyUnlocked, nextUnlock } from '../src/cosmetics.js';
+import { SLOTS, PALETTES, EVERYTHING, defaultLook, sanitizeLook, fitLook, equip, setColor, isUnlocked, findItem, experienceFromCollection, starProgress, starsFromCollection, randomOutfit, newlyUnlocked, nextUnlock } from '../src/cosmetics.js';
 import { anglerPicture } from '../src/angler.js';
-import { customizeHtml } from '../src/customize-view.js';
+import { customizeHtml, itemPreviewSvg } from '../src/customize-view.js';
+import { sanitizeSettings } from '../src/settings.js';
 import { sanitizeProfile, defaultProfile } from '../src/profiles.js';
+
+const PROG = { into: 4, need: 9, fraction: 4 / 9 };
 
 function assertWellFormed(markup, label) {
   assert.ok(markup.startsWith('<svg ') && markup.endsWith('</svg>'), `${label}: svg wrapper`);
@@ -106,37 +109,70 @@ test('fitLook swaps locked items for the starters', () => {
   assert.equal(fitLook(equip(defaultLook(), 'hat', null, 0), 0).items.hat, null, 'no hat stays no hat');
 });
 
-test('stars come from catches by rarity, never from math performance', () => {
-  const per = tuning.progression.starsPerRarity;
-  assert.deepEqual(Object.keys(per).sort(), ['common', 'rare', 'uncommon']);
-  assert.ok(per.common < per.uncommon && per.uncommon < per.rare);
-  const common = roster.find((s) => s.rarity === 'common');
-  const rare = roster.find((s) => s.rarity === 'rare');
-  assert.equal(starsFromCollection({ counts: {} }, roster, per), 0);
-  assert.equal(starsFromCollection({ counts: { [common.id]: 3, [rare.id]: 2 } }, roster, per), 3 * per.common + 2 * per.rare);
+test('experience comes from catches by fish size, never from math performance', () => {
+  const prog = tuning.progression;
+  assert.deepEqual(Object.keys(prog.xpPerSize).sort(), ['large', 'medium', 'small']);
+  assert.ok(prog.xpPerSize.small < prog.xpPerSize.medium && prog.xpPerSize.medium < prog.xpPerSize.large);
+  // The design: about 9 small catches or 3 large ones make a star.
+  assert.equal(prog.xpPerStar / prog.xpPerSize.small, 9);
+  assert.equal(prog.xpPerStar / prog.xpPerSize.large, 3);
+  const small = roster.find((x) => x.sizeClass === 'small');
+  const large = roster.find((x) => x.sizeClass === 'large');
+  assert.equal(experienceFromCollection({ counts: {} }, roster, prog), 0);
+  assert.equal(experienceFromCollection({ counts: { [small.id]: 3, [large.id]: 2 } }, roster, prog), 3 * prog.xpPerSize.small + 2 * prog.xpPerSize.large);
+  assert.equal(starsFromCollection({ counts: { [small.id]: 8 } }, roster, prog), 0, '8 small catches is not yet a star');
+  assert.equal(starsFromCollection({ counts: { [small.id]: 9 } }, roster, prog), 1);
+  assert.equal(starsFromCollection({ counts: { [large.id]: 3 } }, roster, prog), 1);
+  assert.equal(starsFromCollection({ counts: { [large.id]: 2 } }, roster, prog), 0);
+});
+
+test('star progress reports how far along the next star is', () => {
+  const prog = { xpPerStar: 9 };
+  assert.deepEqual(starProgress(0, prog), { xp: 0, stars: 0, into: 0, need: 9, fraction: 0 });
+  assert.equal(starProgress(13, prog).stars, 1);
+  assert.equal(starProgress(13, prog).into, 4);
+  assert.ok(Math.abs(starProgress(13, prog).fraction - 4 / 9) < 1e-9);
+  assert.equal(starProgress(18, prog).into, 0);
+});
+
+test('the surprise button picks only unlocked items and keeps colors', () => {
+  const start = equip(defaultLook(), 'hair', 'long', 0);
+  const colors = setColor(start, 'hair', '#ff7ab8');
+  let seq = 0;
+  const rng = () => ((seq += 0.37) % 1);
+  for (let i = 0; i < 30; i++) {
+    const out = randomOutfit(colors, 12, rng);
+    assert.deepEqual(out.colors, colors.colors);
+    for (const slot of SLOTS) assert.ok(isUnlocked(findItem(slot.id, out.items[slot.id]), 12), `${slot.id}: ${out.items[slot.id]}`);
+  }
+  const seen = new Set();
+  for (let i = 0; i < 60; i++) seen.add(randomOutfit(defaultLook(), EVERYTHING, Math.random).items.coat);
+  assert.ok(seen.size > 5, 'with everything unlocked the choices vary widely');
+  assert.deepEqual(randomOutfit(defaultLook(), 0, () => 0.99).items.pole, 'graphite', 'only starters at first');
 });
 
 test('unlock helpers', () => {
-  const nothing = newlyUnlocked(0, 2);
+  const nothing = newlyUnlocked(0, 0);
   assert.deepEqual(nothing, []);
-  const found = newlyUnlocked(2, 4);
-  assert.ok(found.length >= 1 && found.every((u) => u.item.stars > 2 && u.item.stars <= 4));
+  const found = newlyUnlocked(1, 3);
+  assert.ok(found.length >= 1 && found.every((u) => u.item.stars > 1 && u.item.stars <= 3));
   assert.ok(found.every((u, i) => i === 0 || found[i - 1].item.stars <= u.item.stars), 'in star order');
-  assert.equal(nextUnlock(0).item.stars, 3);
+  assert.equal(nextUnlock(0).item.stars, 1);
   assert.equal(nextUnlock(1000), null);
   const everything = Object.values(ITEMS).flat().length;
   assert.equal(newlyUnlocked(0, 1000).length, everything - SLOTS.length * STARTERS);
 });
 
-test('the whole collection is reachable: stars needed fit a sensible number of catches', () => {
+test('the whole collection is reachable in a sensible number of catches', () => {
   const most = Math.max(...Object.values(ITEMS).flat().map((i) => i.stars));
-  const per = tuning.progression.starsPerRarity;
-  assert.ok(most >= 60 && most <= 200, `top item needs ${most} stars (${Math.ceil(most / per.common)} common catches at most)`);
+  const prog = tuning.progression;
+  const smallCatches = most * (prog.xpPerStar / prog.xpPerSize.small);
+  assert.ok(most >= 20 && smallCatches <= 400, `top item needs star ${most} (${smallCatches} small catches at most)`);
 });
 
 test('the dress-up screen shows locked, worn and new items', () => {
   const look = defaultLook();
-  const html = customizeHtml({ look, stars: 4, seenStars: 0, tab: 'hat' });
+  const html = customizeHtml({ look, stars: 4, seenStars: 0, tab: 'hat', progress: PROG });
   assert.match(html, /aria-selected="true"[^>]*>Hat/);
   assert.match(html, /class="tile on"[^>]*data-item="bucket"/);
   assert.match(html, /class="tile locked"[^>]*data-item="wizard"/);
@@ -144,11 +180,14 @@ test('the dress-up screen shows locked, worn and new items', () => {
   assert.match(html, /tile-new/, 'a newly unlocked item is flagged');
   assert.match(html, /data-item=""/, 'a "no hat" tile exists');
   assert.match(html, /4<\/b> stars/);
+  assert.match(html, /role="progressbar"[^>]*aria-valuenow="4"/, 'an experience bar');
+  assert.match(html, /4 \/ 9 XP/);
+  assert.match(html, /data-action="random"/, 'a surprise button');
   assert.ok(!/class="tile locked"[^>]*data-item="bucket"/.test(html));
-  const colors = customizeHtml({ look, stars: 0, seenStars: 0, tab: 'colors' });
+  const colors = customizeHtml({ look, stars: 0, seenStars: 0, tab: 'colors', progress: PROG });
   assert.equal((colors.match(/class="swatch[ "]/g) ?? []).length, PALETTES.skin.length + PALETTES.hair.length + PALETTES.eyes.length);
   assert.match(colors, /aria-label="Hair: Pink"/);
-  for (const slot of SLOTS) assert.match(customizeHtml({ look, stars: 0, seenStars: 0, tab: slot.id }), /class="tiles"/);
+  for (const slot of SLOTS) assert.match(customizeHtml({ look, stars: 0, seenStars: 0, tab: slot.id, progress: PROG }), /class="tiles"/);
 });
 
 test('profiles remember the look and the stars already seen', () => {
@@ -159,4 +198,22 @@ test('profiles remember the look and the stars already seen', () => {
   assert.equal(saved.seenStars, 12);
   assert.deepEqual(sanitizeProfile({ look: 'junk', seenStars: -3 }, 3).look, defaultLook());
   assert.equal(sanitizeProfile({ seenStars: -3 }, 3).seenStars, 0);
+});
+
+test('Unlock all makes everything wearable without changing the star count', () => {
+  const html = customizeHtml({ look: defaultLook(), stars: 0, seenStars: 0, tab: 'hat', progress: PROG, unlockAll: true });
+  assert.ok(!/class="tile locked"/.test(html), 'nothing is locked');
+  assert.match(html, /<b>0<\/b> stars/);
+  assert.match(html, /Everything is unlocked/);
+  assert.equal(sanitizeSettings({ unlockAll: true }).unlockAll, true);
+  assert.equal(sanitizeSettings({ unlockAll: 'yes' }).unlockAll, false);
+  assert.equal(sanitizeSettings({}).unlockAll, false, 'off by default');
+  assert.equal(sanitizeSettings({ seenStarTip: true }).seenStarTip, true);
+});
+
+test('unlock previews show the item', () => {
+  const svg = itemPreviewSvg(defaultLook(), 'hat', 'wizard');
+  assertWellFormed(svg, 'preview');
+  assert.match(svg, /aria-label="Wizard hat"/);
+  assertWellFormed(itemPreviewSvg(defaultLook(), 'hair', 'mohawk'), 'hair preview');
 });
