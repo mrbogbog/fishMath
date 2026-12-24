@@ -59,6 +59,7 @@
     .choice.hint::after { content: "\2605"; position: absolute; top: 0.6cqmin; right: 2cqmin; font-size: 5cqmin; color: #1b0b3a; }
     @keyframes shake { 20% { transform: translateX(-1.6cqmin); } 40% { transform: translateX(1.6cqmin); } 60% { transform: translateX(-1cqmin); } 80% { transform: translateX(1cqmin); } }
     #meterRow { display: flex; align-items: center; gap: 2cqmin; flex-wrap: wrap; }
+    #meterRow .label.tip { color: #ffe14d; font-weight: 800; }
     #meterRow .label { flex: 1 1 100%; font-size: 4.4cqmin; min-height: 5.4cqmin; color: #d7c6ff; text-align: center; }
     #letgo, #hearIt { flex: 1; font-size: 4.2cqmin; min-height: 11.5cqmin; padding: 0 2cqmin; background: #2d1463; border: 0.7cqmin solid #d7c6ff; color: #d7c6ff; box-shadow: none; border-radius: 4cqmin; }
     #letgo:hover, #hearIt:hover { background: #3a1a7c; }
@@ -240,13 +241,14 @@
     .unlock-art { width: clamp(64px, 11cqw, 140px); height: clamp(52px, 9cqw, 112px); background: linear-gradient(#3ee0ff, #2b7bff); border: 3px solid #1b2a35; border-radius: 12px; overflow: hidden; }
     .unlock-art svg { width: 100%; height: 100%; display: block; }
     .unlock-more { font-size: clamp(12px, 1.8cqw, 22px); color: #d7c6ff; margin-top: 2px; }
-    #starTip { left: 50%; top: 16%; transform: translateX(-50%); width: min(460px, 90%); padding: 14px 18px; background: #ffe14d; color: #1b0b3a; border: 4px solid #1b0b3a; border-radius: 20px; box-shadow: 0 5px 0 #0d0520; font-weight: 700; z-index: 7; }
+    #starTip { left: 50%; top: 14%; transform: translateX(-50%); width: min(480px, 92%); box-sizing: border-box; padding: 18px 22px; background: #2d1463; color: #ffffff; border: 4px solid #ffffff; border-radius: 18px; box-shadow: 0 8px 0 #0d0520; z-index: 7; }
     #starTip[hidden] { display: none; }
-    #starTip p { margin: 0 0 8px; }
-    #starTip .tip-title { font-family: 'Arial Black', Impact, sans-serif; font-size: 19px; font-weight: 900; text-transform: uppercase; }
-    #starTip .tip-parent { font-size: 14px; padding: 6px 10px; background: #fff6bf; border: 2px dashed #1b0b3a; border-radius: 10px; }
-    #starTip .tip-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-    #starTip button.secondary { background: #ffffff; color: #1b0b3a; border-color: #1b0b3a; }
+    #starTip h2 { margin: 0 0 8px; font-family: 'Arial Black', Impact, sans-serif; font-style: italic; text-transform: uppercase; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+    #starTip .tip-ico { width: 34px; height: 34px; flex: none; }
+    #starTip p { margin: 0 0 10px; }
+    #starTip .tip-parent { font-size: 14px; padding: 8px 12px; color: #d7c6ff; border: 2px dashed #d7c6ff; border-radius: 12px; }
+    #starTip .tip-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    #starTip .tip-actions button { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; justify-content: center; }
     .prow .pencil, .prow .trash { position: relative; }
     .prow .trash { flex: none; width: 52px; padding: 0; display: grid; place-items: center; touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
     .prow .trash .ico { width: 24px; height: 24px; }
@@ -263,6 +265,15 @@
     .menu-card .actions button { display: flex; align-items: center; justify-content: center; gap: 10px; }
     .mi-ico { width: 26px; height: 26px; flex: none; }
     #angler .idle { cursor: pointer; }
+    .howto-step { text-align: center; min-height: 240px; }
+    .howto-ico { width: 72px; height: 72px; }
+    .howto-n { color: #ffe14d; font-weight: 800; margin-top: 4px; }
+    .howto-step h3 { margin: 2px 0 10px; font-family: 'Arial Black', Impact, sans-serif; font-style: italic; text-transform: uppercase; font-size: 26px; }
+    .howto-step p { margin: 0 auto 10px; max-width: 34em; font-size: 17px; }
+    .howto-dots { display: flex; justify-content: center; gap: 8px; margin: 6px 0 4px; }
+    .howto-dots .dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #ffffff; background: #1b0b3a; }
+    .howto-dots .dot.on { background: #ffe14d; }
+    #screen-howto .actions button[hidden] { display: none; }
 
     /* Whole window is the pond: a corner menu button, a caught counter, a hint pill, and a side drawer. */
     #stage > .float { position: absolute; z-index: 6; }
@@ -325,6 +336,8 @@
     <symbol id="i-hat" viewBox="0 0 24 24"><path d="M6 15c0-6 2.5-9 6-9s6 3 6 9z" fill="#ffe14d" stroke="#1b2a35" stroke-width="1.6" stroke-linejoin="round"/><path d="M2.5 16.5c3-1.6 16-1.6 19 0 0 2-19 2-19 0z" fill="#ff3d81" stroke="#1b2a35" stroke-width="1.6" stroke-linejoin="round"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M6 8h12l-1 12H7z" fill="#ff6b6b" stroke="#1b2a35" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 8h16M9 8V5h6v3" fill="none" stroke="#1b2a35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11v6M14 11v6" stroke="#1b2a35" stroke-width="1.6" stroke-linecap="round"/></symbol>
     <symbol id="i-dice" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="#ffffff" stroke="#1b2a35" stroke-width="1.8"/><circle cx="8.5" cy="8.5" r="1.6" fill="#1b2a35"/><circle cx="15.5" cy="8.5" r="1.6" fill="#1b2a35"/><circle cx="12" cy="12" r="1.6" fill="#1b2a35"/><circle cx="8.5" cy="15.5" r="1.6" fill="#1b2a35"/><circle cx="15.5" cy="15.5" r="1.6" fill="#1b2a35"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.2 6.7.8-5 4.6 1.4 6.7L12 17.4l-6 3.4 1.4-6.7-5-4.6 6.7-.8z" fill="#ffe14d" stroke="#1b2a35" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#2ee6c5" stroke="#1b2a35" stroke-width="1.8"/><path d="M7 12.5l3.4 3.4L17 9" fill="none" stroke="#1b2a35" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-bars" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" fill="none"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" fill="none"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor" stroke="#1b2a35" stroke-width="1.6" stroke-linejoin="round"/></symbol>
@@ -337,11 +350,14 @@
   <div id="stage">
     <button type="button" id="chip" class="float" aria-live="polite" aria-label="Caught fish. Open the collection"><svg width="20" height="20" aria-hidden="true"><use href="#i-fish"/></svg><span id="caught">Caught <b>0</b></span><span id="starsChip" aria-hidden="true">★ <b>0</b></span><span class="xpbar" aria-hidden="true"><i id="xpFill"></i></span></button>
     <div id="starTip" class="float" role="region" aria-label="About stars and Dress up" hidden>
-        <p class="tip-title"><span aria-hidden="true">★</span> Every fish earns experience!</p>
-        <p>Fill the little bar next to your stars to level up. New stars unlock hats, hair, coats, boots and rods in <b>Dress up</b>. You can also tap your angler any time.</p>
-        <p class="tip-parent"><b>For parents:</b> if you would rather skip the unlocking, turn on <b>Unlock all cosmetics</b> in Settings.</p>
-        <div class="tip-actions"><button type="button" id="tipDress">Open Dress up</button><button type="button" class="secondary" id="tipOk">Got it</button></div>
+      <h2><svg class="tip-ico" aria-hidden="true"><use href="#i-star"/></svg> Every fish earns experience!</h2>
+      <p>Fill the little bar next to your stars to level up. New stars unlock hats, hair, coats, boots and rods in <b>Dress up</b>. You can also tap your angler any time.</p>
+      <p class="tip-parent"><b>For parents:</b> if you would rather skip the unlocking, turn on <b>Unlock all cosmetics</b> in Settings.</p>
+      <div class="tip-actions">
+        <button type="button" id="tipDress"><svg class="mi-ico" aria-hidden="true"><use href="#i-hat"/></svg><span>Open Dress up</span></button>
+        <button type="button" class="secondary" id="tipOk"><svg class="mi-ico" aria-hidden="true"><use href="#i-check"/></svg><span>Got it</span></button>
       </div>
+    </div>
     <div id="hintPill" class="float" role="status"><span id="statusText"></span></div>
     <button type="button" id="btnMenu" class="float" aria-label="Menu" aria-expanded="false" aria-controls="drawer"><svg class="bars" aria-hidden="true"><use href="#i-bars"/></svg><svg class="x" aria-hidden="true"><use href="#i-x"/></svg></button>
     <div id="dim" hidden></div>
@@ -353,7 +369,7 @@
       <button type="button" class="mi" id="drawerSwitch"><svg aria-hidden="true"><use href="#i-fish"/></svg><span>Switch player</span></button>
       <button type="button" class="mi" id="btnSettings"><svg aria-hidden="true"><use href="#i-sliders"/></svg><span>Settings</span></button>
       <button type="button" class="mi" id="drawerSound" aria-pressed="true"><svg aria-hidden="true"><use href="#i-sound"/></svg><span>Sound</span><span class="state" id="soundState">On</span></button>
-      <button type="button" class="mi" id="drawerHints"><svg aria-hidden="true"><use href="#i-hint"/></svg><span>Hints</span></button>
+      <button type="button" class="mi" id="drawerHints"><svg aria-hidden="true"><use href="#i-hint"/></svg><span>How to play</span></button>
       <label id="debugRow" class="debug" hidden><input type="checkbox" id="hitboxes"> Hitboxes</label>
     </nav>
     <svg id="scene" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" aria-label="Fishing pond">
@@ -489,6 +505,19 @@
       <h2 id="customizeTitle">Dress up</h2>
       <div class="dress" id="customizeBody"></div>
       <div class="actions"><button type="button" id="customizeDone">Done</button></div>
+    </div>
+  </section>
+
+  <section class="screen" role="dialog" aria-modal="true" id="screen-howto" hidden aria-labelledby="howtoTitle">
+    <div class="card menu-card">
+      <h2 id="howtoTitle">How to play</h2>
+      <div id="howtoBody"></div>
+      <div class="actions">
+        <button type="button" id="howtoNext"><svg class="mi-ico" aria-hidden="true"><use href="#i-play"/></svg><span>Next</span></button>
+        <button type="button" id="howtoReplay"><svg class="mi-ico" aria-hidden="true"><use href="#i-hint"/></svg><span>Show the hints on the pond</span></button>
+        <button type="button" class="secondary" id="howtoBack">Back</button>
+        <button type="button" class="secondary" id="howtoDone"><svg class="mi-ico" aria-hidden="true"><use href="#i-check"/></svg><span>Done</span></button>
+      </div>
     </div>
   </section>
 

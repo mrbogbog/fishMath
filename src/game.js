@@ -17,6 +17,7 @@ import { collectionHtml } from './collection-view.js';
 import { createStore } from './storage.js';
 import { addPlayTime, recordAnswer, sanitizeName, defaultName, emptyStats, parentChallenge, updateProfile, defaultProfile } from './profiles.js';
 import { statsHtml } from './stats-view.js';
+import { howToHtml, PAGES } from './howto.js';
 import { experienceFromCollection, starProgress, EVERYTHING, fitLook, equip, setColor, newlyUnlocked, randomOutfit } from './cosmetics.js';
 import { customizeHtml, itemPreviewSvg } from './customize-view.js';
 import { createAudio } from './audio.js';
@@ -147,7 +148,7 @@ function newWorld() {
 if (params.has('debug')) $('debugRow').hidden = false;
 
 // --- Screens ---
-const SCREEN_IDS = ['menu', 'gate', 'settings', 'collection', 'customize', 'break'];
+const SCREEN_IDS = ['menu', 'gate', 'settings', 'collection', 'customize', 'howto', 'break'];
 let screenBeforeSettings = null; // where "Done" returns to
 let focusReturn = null;
 function showScreen(name) {
@@ -157,6 +158,7 @@ function showScreen(name) {
     persist();
   }
   if (name === 'customize') renderCustomize();
+  if (name === 'howto') renderHowTo(0);
   if (name === 'collection') {
     $('collectionBody').innerHTML = collectionHtml(collection, roster);
     collection = markAllSeen(collection);
@@ -430,10 +432,37 @@ function backFromScreen() {
 }
 
 $('menuPlay').addEventListener('click', closeScreen);
+// Clicking outside the start/switch-player card carries on with the chosen player, like Play.
+let pressedBackdrop = false;
+$('screen-menu').addEventListener('pointerdown', (e) => { pressedBackdrop = e.target === $('screen-menu'); });
+$('screen-menu').addEventListener('click', (e) => {
+  if (e.target === $('screen-menu') && pressedBackdrop) closeScreen();
+  pressedBackdrop = false;
+});
 $('menuCollection').addEventListener('click', () => openFrom('collection'));
 $('menuDress').addEventListener('click', () => openFrom('customize'));
 $('chip').addEventListener('click', () => openFrom('collection'));
 $('menuSettings').addEventListener('click', openSettingsGated);
+
+// --- How to play: the whole tutorial, step by step ---
+const FRESH_HINTS = { seenIntro: false, seenStarTip: false, seenAnswerTip: false };
+let howToPage = 0;
+function renderHowTo(page) {
+  howToPage = Math.min(PAGES.length - 1, Math.max(0, page));
+  $('howtoBody').innerHTML = howToHtml(howToPage);
+  const last = howToPage === PAGES.length - 1;
+  $('howtoBack').hidden = howToPage === 0;
+  $('howtoNext').hidden = last;
+  $('howtoReplay').hidden = !last;
+  $('howtoDone').hidden = !last;
+}
+$('howtoBack').addEventListener('click', () => { renderHowTo(howToPage - 1); $('howtoNext').focus(); });
+$('howtoNext').addEventListener('click', () => { renderHowTo(howToPage + 1); ($('howtoNext').hidden ? $('howtoDone') : $('howtoNext')).focus(); });
+$('howtoDone').addEventListener('click', backFromScreen);
+$('howtoReplay').addEventListener('click', () => {
+  applySettings({ ...settings, ...FRESH_HINTS }); // the same steps again, right on the pond
+  backFromScreen();
+});
 
 // --- Side drawer menu (the button in the top right corner) ---
 let drawerOpen = false;
@@ -454,8 +483,8 @@ $('dim').addEventListener('click', () => setDrawer(false));
 $('drawerPlay').addEventListener('click', () => setDrawer(false));
 $('drawerSound').addEventListener('click', () => applySettings({ ...settings, sound: !settings.sound }));
 $('drawerHints').addEventListener('click', () => {
-  applySettings({ ...settings, seenIntro: false, seenStarTip: false }); // show the first-time hints again
   setDrawer(false);
+  openFrom('howto');
 });
 $('btnCollection').addEventListener('click', () => { setDrawer(false); openFrom('collection'); });
 $('btnDress').addEventListener('click', () => { setDrawer(false); openFrom('customize'); });
@@ -475,7 +504,7 @@ $('breakDone').addEventListener('click', () => {
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && drawerOpen) setDrawer(false);
   else if (e.key === 'Escape' && screen === 'gate') cancelGate();
-  else if (e.key === 'Escape' && (screen === 'settings' || screen === 'collection' || screen === 'customize')) backFromScreen();
+  else if (e.key === 'Escape' && (screen === 'settings' || screen === 'collection' || screen === 'customize' || screen === 'howto')) backFromScreen();
 });
 
 // --- Settings form ---
@@ -552,7 +581,7 @@ $('screen-settings').addEventListener('change', (e) => {
   else if (t.id === 'setReadAloud') applySettings({ ...settings, readAloud: t.checked });
 });
 $('showHints').addEventListener('click', () => {
-  applySettings({ ...settings, seenIntro: false, seenStarTip: false });
+  applySettings({ ...settings, ...FRESH_HINTS });
   $('showHints').textContent = 'The hints will show on your next cast';
 });
 $('setFishScale').addEventListener('input', (e) => {
@@ -670,6 +699,7 @@ function answerWith(index) {
   const before = session;
   session = chooseAnswer(session, index, generator);
   const answered = session.stats.correct > before.stats.correct || session.stats.wrong > before.stats.wrong;
+  if (answered && !settings.seenAnswerTip) applySettings({ ...settings, seenAnswerTip: true });
   if (answered) {
     stats = recordAnswer(stats, before.question.op, before.question.text, session.stats.correct > before.stats.correct);
     persist();
@@ -740,6 +770,10 @@ $('tipDress').addEventListener('click', () => {
 });
 
 // --- Panel and banner ---
+function answerTip(choices) {
+  const keys = Array.from({ length: Math.min(4, choices) }, (_, i) => i + 1).join(', ').replace(/, (\d)$/, ' or $1');
+  return `${coarse ? 'Tap' : 'Click'} the right answer!${coarse ? '' : ` Or press ${keys}.`}`;
+}
 let builtQuestion = null;
 let tubeFor = null; // the fight whose fish is drawn in the progress tube
 const ENCOURAGE = ['Nice!', 'Great!', 'Got it!', 'Yes!', 'Awesome!'];
@@ -790,13 +824,16 @@ function drawPanel() {
     tubeFor = session.uid;
     $('tubeFish').innerHTML = fishStyledSvg(species, 'arcade', { pxPerUnit: 0.5 }).replace(/ width="[^"]*" height="[^"]*"/, '');
   }
-  let hint = `Reel in the ${species.name}!`;
+  // The very first fight: say how to answer, right where the answers are.
+  const teaching = !settings.seenAnswerTip && !session.result && session.stats.correct + session.stats.wrong === 0;
+  let hint = teaching ? answerTip(q.choices.length) : `Reel in the ${species.name}!`;
   if (session.result) hint = '';
   else if (session.flash?.kind === 'correct') hint = ENCOURAGE[session.stats.correct % ENCOURAGE.length];
   else if (session.hintRemaining > 0) hint = `Not quite: ${q.text} = ${q.answer}`;
   else if (isDraining(session)) hint = 'The fish is pulling back...';
   else if (session.stats.correct > 0) hint = `Keep going! (${species.name})`;
   $('panelHint').textContent = hint;
+  $('panelHint').classList.toggle('tip', teaching && hint === answerTip(q.choices.length));
   announce(hint);
   $('letgo').hidden = Boolean(session.result);
   $('hearIt').hidden = !speaker.available || Boolean(session.result);

@@ -24,6 +24,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   readAloud: false, // speak each question automatically (there is always a "Hear it" button too)
   unlockAll: false, // every cosmetic is available without earning stars (a parent's choice)
   seenStarTip: false, // the one-time note about stars and Dress up has been shown
+  seenAnswerTip: false, // the first fight's hint about picking an answer has been shown
 });
 
 /**
@@ -50,6 +51,7 @@ export function sanitizeSettings(raw) {
     readAloud: typeof r.readAloud === 'boolean' ? r.readAloud : d.readAloud,
     unlockAll: typeof r.unlockAll === 'boolean' ? r.unlockAll : d.unlockAll,
     seenStarTip: typeof r.seenStarTip === 'boolean' ? r.seenStarTip : d.seenStarTip,
+    seenAnswerTip: typeof r.seenAnswerTip === 'boolean' ? r.seenAnswerTip : d.seenAnswerTip,
   };
 }
 
