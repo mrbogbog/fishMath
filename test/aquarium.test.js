@@ -189,7 +189,7 @@ test('fish food keeps making a fish grow, up to a limit', () => {
   assert.equal(fish.growth, GROWTH_MAX);
 });
 
-test('coffee: eight times faster for five seconds, bouncing off every wall', () => {
+test('coffee: twelve times faster for five seconds, bouncing off every wall', () => {
   const rng = createRng(8);
   const minnow = byId.minnow;
   const food = [{ id: 1, kind: 'coffee', x: 200 + tankFishBox(minnow).w * 0.4, y: 100 }];
@@ -197,7 +197,7 @@ test('coffee: eight times faster for five seconds, bouncing off every wall', () 
   assert.ok(fish.boost > 4.9, 'boosted for five seconds');
   assert.equal(fish.growth, 1, 'coffee does not make it grow');
   const base = minnow.swim.speed * 0.45;
-  assert.ok(Math.hypot(fish.vx, fish.vy) > base * 7.5, 'about eight times faster');
+  assert.ok(Math.hypot(fish.vx, fish.vy) > base * 11.5, 'about twelve times faster');
   const { w, h } = tankFishBox(minnow);
   let flips = 0;
   let wasLeft = Math.sign(fish.vx);

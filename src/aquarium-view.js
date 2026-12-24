@@ -109,10 +109,10 @@ const ico = (id) => `<svg aria-hidden="true" width="20" height="20"><use href="#
 export function aquariumShellHtml() {
   return '<div class="tank" id="tank" tabindex="0" role="group" aria-label="Your fish tank. Click it to drop fish food.">'
     + '<div id="tankScene"></div><div id="tankFish"></div></div>'
-    + '<div class="aq-hud"><div class="aq-pill" id="aqPill"></div>'
-    + `<div class="aq-btns"><button type="button" id="aqEdit" aria-expanded="false" aria-controls="aqSheet">${ico('i-tools')}<span>Edit tank</span></button>`
-    + `<button type="button" class="secondary" id="aquariumDone"><svg aria-hidden="true" width="20" height="20"><use href="#i-back"/></svg><span>Back to fishing</span></button></div></div>`
-    + `<p class="aq-hint">${ico('i-fish')} Click the tank to drop fish food! (Sometimes it is coffee.)</p>`
+    + '<div class="aq-hud"><button type="button" class="aq-pill" id="aqPill" aria-controls="aqSheet" aria-label="Fish in the tank. Open the tank editor"></button>'
+    + `<div class="aq-btns"><button type="button" id="aqEdit" aria-expanded="false" aria-controls="aqSheet">${ico('i-castle')}<span>Edit tank</span></button>`
+    + `<button type="button" class="secondary" id="aquariumDone"><svg aria-hidden="true" width="20" height="20"><use href="#i-rod"/></svg><span>Back to fishing</span></button></div></div>`
+    + `<p class="aq-hint"><span class="arrows" aria-hidden="true">\u25bc \u25bc \u25bc</span> <span>Click the tank to drop fish food! (Sometimes it is coffee.)</span> <span class="arrows" aria-hidden="true">\u25bc \u25bc \u25bc</span></p>`
     + '<div class="aq-sheet" id="aqSheet" role="region" aria-label="Edit your tank" hidden>'
     + '<div class="aq-sheet-head"><div id="aqSlots"></div>'
     + `<button type="button" id="aqSheetClose">${ico('i-check')}<span>Done</span></button></div>`
@@ -137,9 +137,10 @@ export function slotsHtml({ used, progress }) {
     + `<p class="note">${text}</p></div>`;
 }
 
+const TAB_ICONS = { fish: 'i-fish', decor: 'i-anchor', plants: 'i-leaf', bubbler: 'i-bubbles', sand: 'i-rocks', collection: 'i-book' };
 export function aquariumTabsHtml(tab) {
   const tabs = [{ id: 'fish', label: 'Fish' }, ...TANK_SLOTS.map((s) => ({ id: s.id, label: s.label })), { id: 'collection', label: 'Collection' }];
-  return tabs.map((t) => `<button type="button" role="tab" class="tab" data-tab="${t.id}" aria-selected="${t.id === tab}" ${t.id === tab ? '' : 'tabindex="-1"'}>${t.label}</button>`).join('');
+  return tabs.map((t) => `<button type="button" role="tab" class="tab" data-tab="${t.id}" aria-selected="${t.id === tab}" ${t.id === tab ? '' : 'tabindex="-1"'}>${ico(TAB_ICONS[t.id])}<span>${t.label}</span></button>`).join('');
 }
 
 /** @param {{tab: string, tank: object, collection: object, roster: object[], stars: number, open: number, slots: number}} s */

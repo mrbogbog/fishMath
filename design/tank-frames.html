@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tank frame options</title>
+<style>
+  body { margin: 0; padding: 20px; background: #1b0b3a; color: #fff; font: 15px/1.4 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif; }
+  h1, h2 { font-family: 'Arial Black', Impact, sans-serif; text-transform: uppercase; }
+  h2 { margin: 0 0 4px; color: #ffe14d; font-size: 20px; }
+  p { color: #d7c6ff; margin: 0 0 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 28px; }
+  .opt { background: #0d0520; border: 3px solid #fff; border-radius: 16px; padding: 14px; }
+  /* The room around the tank, so the frame reads against a dark screen. */
+  .stage { background: #0d0520; padding: 14px; border-radius: 10px; }
+  .scene { position: relative; aspect-ratio: 8 / 5; overflow: hidden; background: #2b7bff; }
+  .scene > svg { position: absolute; inset: 0; display: block; }
+  .fish { position: absolute; }
+  .fish svg { display: block; width: 100%; height: 100%; }
+  /* Shared: a glass sheen across the water. */
+  .glass::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.05) 18%, rgba(255,255,255,0) 32%); }
+
+  /* A: Thick black glass bezel, soft inner glow, bright corner reflections. */
+  .a .frame { padding: 22px; background: linear-gradient(145deg, #232338, #07070f 60%, #1a1a2c); border-radius: 22px; box-shadow: inset 0 0 0 3px #3a3a58, inset 0 3px 8px rgba(255,255,255,.18), 0 8px 0 #000; position: relative; }
+  .a .scene { border-radius: 8px; box-shadow: 0 0 0 4px #000, inset 0 0 40px rgba(0,0,0,.55); }
+  .a .frame::before { content: ""; position: absolute; left: 14px; top: 10px; width: 26%; height: 5px; border-radius: 3px; background: rgba(255,255,255,.35); }
+  .a .frame::after { content: ""; position: absolute; right: 14px; bottom: 10px; width: 8%; height: 5px; border-radius: 3px; background: rgba(255,255,255,.22); }
+
+  /* B: Smoked glass with a diagonal sheen and metal corner brackets. */
+  .b .frame { position: relative; padding: 18px; border-radius: 14px; background: linear-gradient(160deg, rgba(60,60,86,.95), rgba(10,10,20,.97)); border: 4px solid #8a8aa8; box-shadow: 0 8px 0 #000, inset 0 0 22px rgba(0,0,0,.8); }
+  .b .scene { border: 3px solid #05050c; box-shadow: inset 0 0 30px rgba(0,0,0,.5); }
+  .b .scene::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: repeating-linear-gradient(115deg, rgba(255,255,255,.07) 0 14px, rgba(255,255,255,0) 14px 46px); }
+  .b .corner { position: absolute; width: 34px; height: 34px; border: 6px solid #cfd0e6; }
+  .b .c1 { left: -4px; top: -4px; border-right: 0; border-bottom: 0; border-radius: 14px 0 0 0; }
+  .b .c2 { right: -4px; top: -4px; border-left: 0; border-bottom: 0; border-radius: 0 14px 0 0; }
+  .b .c3 { left: -4px; bottom: -4px; border-right: 0; border-top: 0; border-radius: 0 0 0 14px; }
+  .b .c4 { right: -4px; bottom: -4px; border-left: 0; border-top: 0; border-radius: 0 0 14px 0; }
+
+  /* C: Aquarium hood and stand: a black lid with LED light bars on top and a heavy base below. */
+  .c .lid { height: 30px; background: linear-gradient(#2c2c40, #0a0a14); border-radius: 12px 12px 0 0; border: 3px solid #05050c; border-bottom: 0; position: relative; box-shadow: inset 0 3px 0 rgba(255,255,255,.18); }
+  .c .lid::after { content: ""; position: absolute; left: 8%; right: 8%; bottom: 6px; height: 7px; border-radius: 4px; background: linear-gradient(90deg, #7ae7ff, #ffffff, #7ae7ff); box-shadow: 0 0 14px 4px rgba(122,231,255,.65); }
+  .c .sides { background: #0a0a14; padding: 0 16px; border-left: 3px solid #05050c; border-right: 3px solid #05050c; }
+  .c .scene { box-shadow: 0 0 0 3px #3a3a58; }
+  .c .base { height: 26px; background: linear-gradient(#1b1b2c, #05050c); border-radius: 0 0 12px 12px; border: 3px solid #05050c; border-top: 0; box-shadow: 0 8px 0 #000; }
+
+  /* D: Neon-trimmed dark glass: a slim black frame with a glowing colored edge. */
+  .d .frame { padding: 12px; background: #06060d; border-radius: 26px; border: 3px solid #1d1d33; box-shadow: 0 0 0 3px #06060d, 0 0 22px 4px rgba(46,230,197,.55), inset 0 0 18px rgba(46,230,197,.35); }
+  .d .scene { border-radius: 16px; border: 3px solid #2ee6c5; box-shadow: inset 0 0 36px rgba(0,0,0,.6), 0 0 12px rgba(46,230,197,.7); }
+</style>
+</head>
+<body>
+<h1>Tank frame options</h1>
+<p>Four ways to put a dark glass frame around the aquarium (the live tank is full screen, so the frame would sit just inside the screen edge). Tell me which letter you like, or mix parts of them.</p>
+<div class="grid" id="root"></div>
+<script type="module">
+  import { tankSceneSvg } from '../src/aquarium-view.js';
+  import { fishStyledSvg } from '../src/art.js';
+  import { fishSize } from '../src/fish-render.js';
+
+  const roster = await (await fetch('../src/fish.json')).json();
+  const items = { decor: 'pirate-ship', plants: 'kelp', bubbler: 'chest', sand: 'river' };
+  const picks = [['perch', 14, 22], ['trout', 52, 46], ['bluegill', 30, 60], ['minnow', 70, 18]];
+  const fishHtml = picks.map(([id, x, y]) => {
+    const f = roster.find((r) => r.id === id);
+    const { width, height } = fishSize(f, { pxPerUnit: 0.3 });
+    return `<div class="fish" style="left:${x}%;top:${y}%;width:${(width / 400) * 100}%;height:${(height / 250) * 100}%">${fishStyledSvg(f, 'arcade', { pxPerUnit: 0.3 })}</div>`;
+  }).join('');
+  const scene = `<div class="scene glass">${tankSceneSvg(items)}${fishHtml}</div>`;
+  const opts = [
+    ['a', 'A. Black glass bezel', 'A thick, glossy black border with a lit top edge and soft shadow inside, like the thick glass of a big tank.', `<div class="frame">${scene}</div>`],
+    ['b', 'B. Smoked glass and brackets', 'A translucent smoked-glass frame with a light diagonal sheen and metal corner brackets.', `<div class="frame"><span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>${scene}</div>`],
+    ['c', 'C. Hood and stand', 'A black lid with a glowing LED light bar above the water and a heavy base below, like a real tank on its stand.', `<div class="lid"></div><div class="sides">${scene}</div><div class="base"></div>`],
+    ['d', 'D. Neon trim', 'A slim, rounded black frame with a glowing teal edge, in the style of the arcade interface.', `<div class="frame">${scene}</div>`],
+  ];
+  document.getElementById('root').innerHTML = opts.map(([k, title, text, body]) => `<section class="opt ${k}"><h2>${title}</h2><p>${text}</p><div class="stage">${body}</div></section>`).join('');
+</script>
+</body>
+</html>

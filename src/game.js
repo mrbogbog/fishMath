@@ -527,8 +527,12 @@ $('aquariumBody').addEventListener('click', (e) => {
   const counter = e.target.closest('.ct-btn');
   const edit = e.target.closest('#aqEdit');
   const tankEl = e.target.closest('#tank');
-  if (e.target.closest('#aquariumDone')) {
+  if (aqSheetOpen && !e.target.closest('#aqSheet, #aqEdit, #aqPill, #aquariumDone')) {
+    setSheet(false, false); // a click outside the box closes it (and does not drop food)
+  } else if (e.target.closest('#aquariumDone')) {
     backFromScreen();
+  } else if (e.target.closest('#aqPill')) {
+    if (!aqSheetOpen) setSheet(true);
   } else if (edit) {
     setSheet(!aqSheetOpen);
   } else if (e.target.closest('#aqSheetClose')) {

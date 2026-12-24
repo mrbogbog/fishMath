@@ -25,7 +25,7 @@ export const GROWTH_PER_MEAL = 1.1; // a fish grows by 10% each time it eats fis
 export const GROWTH_MAX = 3; // up to three times its size
 export const COFFEE_CHANCE = 0.1; // one drop in ten is a cup of coffee
 export const COFFEE_SECONDS = 5;
-export const COFFEE_SPEED = 8; // eight times as fast (800%)
+export const COFFEE_SPEED = 12; // twelve times as fast (1200%)
 export const FOOD_MAX = 10;
 export const TANK_PX_PER_UNIT = 0.3; // fish are drawn at this scale in tank units (the tank is 400 units wide)
 
@@ -211,7 +211,7 @@ export const pickFoodKind = (rng) => (rng() < COFFEE_CHANCE ? 'coffee' : 'food')
 /**
  * Move one fish for `dt` seconds. At the walls it turns around. With food around it swims to the closest piece and eats it.
  * - Fish food: the fish grows by 10%, dives to the bottom for a second or two, then swims back up to the top.
- * - Coffee: the fish zooms around at eight times its speed for five seconds, bouncing off every wall.
+ * - Coffee: the fish zooms around at twelve times its speed for five seconds, bouncing off every wall.
  * Returns the moved fish and the id of the food it ate (if any).
  * @param {{rng: () => number, food: {id: number, x: number, y: number, kind: string}[]}} ctx
  */
