@@ -590,12 +590,13 @@ function paintTank() {
       layer.append(el);
       foodEls.set(p.id, el);
     }
-    el.style.transform = `translate(${p.x * k - 3}px, ${p.y * k - 3}px)`;
+    el.style.transform = `translate(${p.x * k}px, ${p.y * k}px)`;
   }
   for (const [id, el] of foodEls) {
     if (!tankFood.some((p) => p.id === id)) {
-      el.remove();
       foodEls.delete(id);
+      el.classList.add('eaten'); // a short shake, then it is gone
+      setTimeout(() => el.remove(), 600);
     }
   }
 }
@@ -632,6 +633,9 @@ $('aquariumBody').addEventListener('click', (e) => {
     if (!aqSheetOpen) setSheet(true);
   } else if (edit) {
     setSheet(!aqSheetOpen);
+  } else if (e.target.closest('#aqReset')) {
+    tankFish = tankFish.map((f) => ({ ...f, growth: 1 }));
+    audio.play('click');
   } else if (e.target.closest('#aqSheetClose')) {
     setSheet(false);
   } else if (tab) {

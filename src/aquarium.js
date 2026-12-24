@@ -223,6 +223,7 @@ export function stepTankFish(fish, species, ctx, dt) {
 
   let target = null;
   for (const f of ctx.food) {
+    if (f.grace > 0) continue; // just dropped: not edible yet
     if (!target || Math.abs(f.x - x) + Math.abs(f.y - y) < Math.abs(target.x - x) + Math.abs(target.y - y)) target = f;
   }
   let go = base;
@@ -258,7 +259,7 @@ export function stepTankFish(fish, species, ctx, dt) {
   if (target) {
     const mouthX = x + dir * half * 0.8;
     for (const f of ctx.food) {
-      if (Math.abs(f.x - mouthX) < MOUTH_REACH + half * 0.4 && Math.abs(f.y - y) < MOUTH_REACH + h * 0.5) {
+      if (!(f.grace > 0) && Math.abs(f.x - mouthX) < MOUTH_REACH + half * 0.4 && Math.abs(f.y - y) < MOUTH_REACH + h * 0.5) {
         eaten = f.id;
         kind = f.kind ?? 'food';
         break;
@@ -293,15 +294,17 @@ export function stepTank(fishList, speciesById, ctx, dt) {
 /** Drop a pinch of food from the top of the tank at x (up to FOOD_MAX at once; the oldest goes when full). */
 export function dropFood(food, x, id, kind = 'food') {
   const px = Math.min(TANK_W - 6, Math.max(6, x));
-  const next = [...food, { id, kind, x: px, y: WATER_TOP, age: 0, settled: false, seed: (id * 2.7) % 6.28 }];
+  const next = [...food, { id, kind, x: px, y: WATER_TOP, age: 0, grace: FOOD_GRACE, settled: false, seed: (id * 2.7) % 6.28 }];
   return next.length > FOOD_MAX ? next.slice(next.length - FOOD_MAX) : next;
 }
 
+export const FOOD_GRACE = 2; // seconds a fresh drop is inedible, so it is not eaten the instant it lands
 const FOOD_FALL = 26; // units per second
 const FOOD_LIFE = 2; // seconds food may sit on the sand before it drifts back to the top of the tank to fall again
 export function stepFood(food, dt) {
   return food.map((f) => {
     let { x, y, age, settled } = f;
+    const grace = Math.max(0, (f.grace ?? 0) - dt);
     age += dt;
     if (!settled) {
       y += FOOD_FALL * dt;
@@ -309,8 +312,8 @@ export function stepFood(food, dt) {
       if (y >= FLOOR_Y - 2) { y = FLOOR_Y - 2; settled = true; age = 0; }
     } else if (age > FOOD_LIFE) {
       // Nobody ate it: put it back at the top so the fish get another chance.
-      return { ...f, x, y: WATER_TOP, age: 0, settled: false };
+      return { ...f, x, y: WATER_TOP, age: 0, grace, settled: false };
     }
-    return { ...f, x, y, age, settled };
+    return { ...f, x, y, age, grace, settled };
   });
 }

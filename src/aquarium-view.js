@@ -125,7 +125,8 @@ export function aquariumShellHtml() {
     + `<button type="button" class="secondary" id="aquariumDone"><svg aria-hidden="true" width="20" height="20"><use href="#i-rod"/></svg><span>Back to fishing</span></button></div></div>`
     + '<div class="aq-sheet" id="aqSheet" role="region" aria-label="Edit your tank" hidden>'
     + '<div class="aq-sheet-head"><div id="aqSlots"></div>'
-    + `<button type="button" id="aqSheetClose">${ico('i-check')}<span>Done</span></button></div>`
+    + `<div class="aq-head-btns"><button type="button" id="aqSheetClose">${ico('i-check')}<span>Done</span></button>`
+    + `<button type="button" class="secondary" id="aqReset">${ico('i-back')}<span>Reset fish size</span></button></div></div>`
     + '<div role="tablist" class="tabs" id="aqTabs" aria-label="Aquarium"></div><div id="aqPanel"></div></div>';
 }
 

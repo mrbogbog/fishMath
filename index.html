@@ -150,8 +150,12 @@
     .tank-fish { position: absolute; left: 0; top: 0; will-change: transform; }
     .tank-fish svg { display: block; width: 100%; height: 100%; }
     .tank-fish.zoom { filter: drop-shadow(0 0 6px #ffe14d); }
-    .food { position: absolute; left: 0; top: 0; width: 7px; height: 7px; border-radius: 50%; background: #ffb347; border: 1.5px solid #1b2a35; }
-    .food.coffee { width: 22px; height: 22px; border: 0; border-radius: 0; background: none; margin: -8px 0 0 -7px; }
+    .food { position: absolute; left: 0; top: 0; margin: -5px 0 0 -5px; width: 10px; height: 10px; border-radius: 50%; background: #ffb347; border: 1.5px solid #1b2a35; }
+    .food.coffee { width: 44px; height: 44px; border: 0; border-radius: 0; background: none; margin: -22px 0 0 -22px; }
+    .food.eaten { animation: eatshake 0.12s ease-in-out 5; }
+    @keyframes eatshake { 0%, 100% { translate: 0 -4px; } 50% { translate: 0 4px; } }
+    @media (prefers-reduced-motion: reduce) { .food.eaten { animation: none; } }
+    .aq-head-btns { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
     .food.coffee svg { display: block; width: 100%; height: 100%; }
     .aq-hud { position: absolute; inset: 0; pointer-events: none; display: flex; justify-content: space-between; align-items: flex-start; padding: 12px max(12px, env(safe-area-inset-left)); gap: 10px; }
     .aq-hud > * { pointer-events: auto; }

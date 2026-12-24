@@ -300,3 +300,10 @@ test('tank frames: black glass is the free default, and four exotic ones wait at
   assert.equal(equipTank(defaultTank(), 'frame', 'pirate', 16).items.frame, 'pirate');
   assert.equal(equipTank(defaultTank(), 'frame', null, 99).items.frame, 'bezel', 'a frame cannot be removed');
 });
+
+test('fresh food is inedible for two seconds', () => {
+  const food = dropFood([], 100, 1);
+  assert.equal(food[0].grace, 2);
+  const later = stepFood(stepFood(food, 1), 1.2);
+  assert.equal(later[0].grace, 0);
+});

@@ -18,7 +18,7 @@
     "resultSeconds": 2.6
   },
   "progression": {
-    "xpPerSize": { "small": 1, "medium": 2, "large": 3 },
-    "xpPerStar": 9
+    "xpPerSize": { "small": 13, "medium": 26, "large": 39 },
+    "xpPerStar": 90
   }
 }

@@ -113,15 +113,15 @@ test('experience comes from catches by fish size, never from math performance', 
   const prog = tuning.progression;
   assert.deepEqual(Object.keys(prog.xpPerSize).sort(), ['large', 'medium', 'small']);
   assert.ok(prog.xpPerSize.small < prog.xpPerSize.medium && prog.xpPerSize.medium < prog.xpPerSize.large);
-  // The design: about 9 small catches or 3 large ones make a star.
-  assert.equal(prog.xpPerStar / prog.xpPerSize.small, 9);
-  assert.equal(prog.xpPerStar / prog.xpPerSize.large, 3);
+  // The design: about 7 small catches or 3 large ones (30% more XP per catch than v0.11) make a star.
+  assert.equal(prog.xpPerStar / prog.xpPerSize.small, 90 / 13);
+  assert.equal(prog.xpPerStar / prog.xpPerSize.large, 90 / 39);
   const small = roster.find((x) => x.sizeClass === 'small');
   const large = roster.find((x) => x.sizeClass === 'large');
   assert.equal(experienceFromCollection({ counts: {} }, roster, prog), 0);
   assert.equal(experienceFromCollection({ counts: { [small.id]: 3, [large.id]: 2 } }, roster, prog), 3 * prog.xpPerSize.small + 2 * prog.xpPerSize.large);
-  assert.equal(starsFromCollection({ counts: { [small.id]: 8 } }, roster, prog), 0, '8 small catches is not yet a star');
-  assert.equal(starsFromCollection({ counts: { [small.id]: 9 } }, roster, prog), 1);
+  assert.equal(starsFromCollection({ counts: { [small.id]: 6 } }, roster, prog), 0, '6 small catches is not yet a star');
+  assert.equal(starsFromCollection({ counts: { [small.id]: 7 } }, roster, prog), 1);
   assert.equal(starsFromCollection({ counts: { [large.id]: 3 } }, roster, prog), 1);
   assert.equal(starsFromCollection({ counts: { [large.id]: 2 } }, roster, prog), 0);
 });
