@@ -94,9 +94,9 @@ export function tankSceneSvg(items) {
     plants ? SPOTS.plantsFront.map((spot) => place(plants.draw(), spot)).join('') : '',
   ].join('');
   const stream = bubbler ? bubblesSvg(SPOTS.bubbler.x + bubbler.mouth.x, SPOTS.bubbler.y + bubbler.mouth.y, bubbler.bubbles) : '';
-  return `<svg viewBox="0 0 ${TANK_W} ${TANK_H}" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" role="img" aria-hidden="true">`
-    + '<defs><linearGradient id="tkWater" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ee0ff"/><stop offset=".6" stop-color="#2b7bff"/><stop offset="1" stop-color="#4b2bd9"/></linearGradient></defs>'
-    + `<rect width="${TANK_W}" height="${TANK_H}" fill="url(#tkWater)"/>`
+  return `<svg viewBox="0 0 ${TANK_W} ${TANK_H}" width="100%" height="100%" preserveAspectRatio="xMidYMax meet" overflow="visible" role="img" aria-hidden="true">`
+    + `<defs><linearGradient id="tkWater" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${TANK_H}"><stop offset="0" stop-color="#3ee0ff"/><stop offset=".6" stop-color="#2b7bff"/><stop offset="1" stop-color="#4b2bd9"/></linearGradient></defs>`
+    + `<rect x="-4" y="-3000" width="${TANK_W + 8}" height="${TANK_H + 3000}" fill="url(#tkWater)"/>`
     + '<path d="M 60 0 L 110 0 L 70 230 L 20 230 Z M 190 0 L 215 0 L 190 230 L 160 230 Z M 300 0 L 340 0 L 330 230 L 290 230 Z" fill="#ffffff" opacity=".07"/>'
     + behind + sandSvg(sand) + onSand + stream + '</svg>';
 }

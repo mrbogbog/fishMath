@@ -129,3 +129,7 @@ On a touch screen, put a finger on the water to cast, keep it down and drag to s
 - The fight numbers are first guesses from a simulator, not yet tuned with real children.
 - The game scales to the window but has no phone layout.
 - Sound, speech voices, reduced motion and screen readers were checked through code and tests, not on a range of real devices.
+
+## Full screen and phones
+
+The menu and the in-game menu have a **Full screen** button wherever the browser allows it (Android, desktop, iPad). iPhone Safari has no full-screen API for web pages, so there: tap Share, then **Add to Home Screen**, and open Fish School from the new icon. It then runs full screen with no browser bars (`manifest.webmanifest` and the `apple-mobile-web-app-capable` tags).

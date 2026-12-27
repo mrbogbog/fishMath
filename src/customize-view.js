@@ -23,7 +23,7 @@ export function customizeHtml({ look, stars, seenStars, tab, progress, unlockAll
   const tabButtons = tabs
     .map((t) => {
       const fresh = t.id !== 'colors' && itemsFor(t.id).some((i) => isNew(i, stars, seenStars));
-      return `<button type="button" role="tab" class="tab" data-tab="${t.id}" aria-selected="${t.id === tab}" ${t.id === tab ? '' : 'tabindex="-1"'}>${t.label}${fresh ? ' <span class="badge" aria-label="new items">NEW</span>' : ''}</button>`;
+      return `<button type="button" role="tab" class="tab" data-tab="${t.id}" aria-selected="${t.id === tab}" ${t.id === tab ? '' : 'tabindex="-1"'}>${t.label}${fresh ? ' <span class="badge" aria-label="new items">!</span>' : ''}</button>`;
     })
     .join('');
 

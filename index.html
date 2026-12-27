@@ -4,6 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1b0b3a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Fish School">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
   <title>Fish School</title>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #1b0b3a; color: #ffffff; font: 15px/1.4 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif; }
@@ -152,9 +158,17 @@
     .tank-fish.zoom { filter: drop-shadow(0 0 6px #ffe14d); }
     .food { position: absolute; left: 0; top: 0; margin: -5px 0 0 -5px; width: 10px; height: 10px; border-radius: 50%; background: #ffb347; border: 1.5px solid #1b2a35; }
     .food.coffee { width: 44px; height: 44px; border: 0; border-radius: 0; background: none; margin: -22px 0 0 -22px; }
-    .food.eaten { animation: eatshake 0.12s ease-in-out 5; }
+    .food.eaten { animation: eatshake 0.12s ease-in-out infinite; }
     @keyframes eatshake { 0%, 100% { translate: 0 -4px; } 50% { translate: 0 4px; } }
     @media (prefers-reduced-motion: reduce) { .food.eaten { animation: none; } }
+    /* Portrait: the tank stretches to the full height (more water above the same sand); the decorative frame steps aside. */
+    @media (max-aspect-ratio: 1 / 1) {
+      .tank-frame { width: 100%; height: 100%; aspect-ratio: auto; --wt: 0; }
+      .tank-frame .tank { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; }
+      .frame-art { display: none; }
+      .tank-frame .aq-hint.tutor { top: 112px; }
+      #aqPill { white-space: nowrap; }
+    }
     .aq-head-btns { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
     .food.coffee svg { display: block; width: 100%; height: 100%; }
     .aq-hud { position: absolute; inset: 0; pointer-events: none; display: flex; justify-content: space-between; align-items: flex-start; padding: 12px max(12px, env(safe-area-inset-left)); gap: 10px; }
@@ -227,7 +241,7 @@
     .who { margin: 0 0 6px; font-weight: 800; color: #ffe14d; }
     .profiles { display: flex; flex-direction: column; gap: 8px; }
     .profile { display: flex; align-items: center; gap: 10px; text-align: left; background: #1b0b3a; color: #ffffff; border-color: #d7c6ff; min-height: 52px; }
-    .profile[aria-checked="true"] { background: #ffe14d; color: #1b0b3a; border-color: #ffffff; }
+    .profile[aria-checked="true"], button.profile[aria-checked="true"]:hover, button.profile[aria-checked="true"]:active { background: #ffe14d; color: #1b0b3a; border-color: #ffffff; }
     .profile .pname { font-weight: 900; font-size: 18px; }
     .prow { display: flex; gap: 8px; align-items: stretch; }
     .prow .profile { flex: 1 1 auto; min-width: 0; }
@@ -418,7 +432,14 @@
     #hearIt[hidden], #letgo[hidden] { display: none; }
     #hearIt svg, #letgo svg { width: 6cqmin; height: 6cqmin; min-width: 20px; min-height: 20px; flex: none; }
     /* Player picker: three columns, each with the character and its buttons */
-    .profile-card { max-width: 780px; }
+    .profile-card { max-width: 860px; }
+    .pdialog { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 12px; background: rgba(13, 5, 32, 0.7); }
+    .pdialog[hidden] { display: none; }
+    .pdialog-box { width: min(420px, 100%); max-height: 100%; overflow: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 16px; background: #2d1463; border: 4px solid #ffffff; border-radius: 20px; box-shadow: 0 8px 0 #0d0520; }
+    .pdialog-box input { width: 100%; box-sizing: border-box; font: inherit; font-size: 20px; font-weight: 800; padding: 10px 12px; min-height: 48px; border-radius: 12px; border: 3px solid #d7c6ff; }
+    .pdialog-box .gp-title { font-size: 18px; }
+    .pdialog-box .pbtn { width: 100%; min-height: 48px; }
+    .pdialog-box .gradepick { background: none; border: 0; padding: 0; }
     .profiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin-top: 8px; }
     .prow { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
     .prow .profile { flex: 1 1 auto; flex-direction: column; justify-content: flex-start; text-align: center; gap: 2px; padding: 8px 6px 10px; min-height: 0; }
@@ -437,8 +458,36 @@
     .gp { min-height: 44px; padding: 0; font-weight: 900; }
     .gp.on { background: #ffe14d; color: #1b0b3a; }
     .gp-cancel { grid-column: 1 / -1; }
-    .actions.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .actions.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
     @media (max-width: 560px) { .profile .pchar svg { height: 84px; } .profile .pname { font-size: 15px; } .ptools button { height: 42px; } .gradepick { grid-template-columns: repeat(3, 1fr); } }
+    /* Phones: Dress up keeps its header, preview and section tabs pinned; only the choices scroll. Done sits in the top right corner. */
+    @media (max-width: 640px) {
+      #screen-customize .card { position: relative; display: flex; flex-direction: column; overflow: hidden; height: 100%; padding: 12px; }
+      #screen-customize .card > h2:first-child { position: static; flex: none; margin: 0 0 6px; padding: 4px 96px 4px 4px; font-size: 24px; }
+      #screen-customize .dress { display: flex; flex-direction: column; align-items: stretch; flex: 1 1 auto; min-height: 0; gap: 6px; }
+      #screen-customize .dress-preview { position: static; flex: none; padding: 0; display: grid; grid-template-columns: 104px 1fr; grid-template-rows: auto auto 1fr; gap: 2px 12px; align-items: center; }
+      #screen-customize .dress-art { grid-row: 1 / 4; align-self: start; }
+      #screen-customize .dress-stars { font-size: 18px; align-self: end; }
+      #screen-customize .dress-preview .note { align-self: start; margin: 0; }
+      #screen-customize .dress-main { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+      #screen-customize .tabrow { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 6px; }
+      #screen-customize .tabrow .tabs { display: contents; }
+      #screen-customize .tab { min-width: 0; min-height: 40px; padding: 4px 4px; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 4px; }
+      #screen-customize .tab-dice { width: auto; min-height: 40px; }
+      #screen-customize .tab-panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 4px 4px 0; }
+      #screen-customize .done-btn { position: absolute; top: 12px; right: 12px; margin: 0; min-height: 40px; padding: 4px 18px; z-index: 3; }
+    }
+    /* Narrow screens: tighter profile cards so the small buttons and their icons fit cleanly. */
+    @media (max-width: 560px) {
+      .profile-card { padding: 12px; }
+      .profiles { gap: 8px; }
+      .ptools { gap: 4px; }
+      .prow .ptools button { height: 40px; border-width: 2px; border-radius: 12px; }
+      .prow .ptools svg:not(.hold-ring) { width: 20px; height: 20px; }
+      .prow .profile { padding: 6px 2px 8px; }
+    }
+    #drawer .mi[hidden], #menuFull[hidden] { display: none; }
+    #menuFull { grid-column: 1 / -1; }
 </style>
 </head>
 <body>
@@ -448,6 +497,7 @@
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M6 8h12l-1 12H7z" fill="#ff6b6b" stroke="#1b2a35" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 8h16M9 8V5h6v3" fill="none" stroke="#1b2a35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11v6M14 11v6" stroke="#1b2a35" stroke-width="1.6" stroke-linecap="round"/></symbol>
     <symbol id="i-dice" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="#ffffff" stroke="#1b2a35" stroke-width="1.8"/><circle cx="8.5" cy="8.5" r="1.6" fill="#1b2a35"/><circle cx="15.5" cy="8.5" r="1.6" fill="#1b2a35"/><circle cx="12" cy="12" r="1.6" fill="#1b2a35"/><circle cx="8.5" cy="15.5" r="1.6" fill="#1b2a35"/><circle cx="15.5" cy="15.5" r="1.6" fill="#1b2a35"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19 15.5A8 8 0 0 1 8.5 5a8 8 0 1 0 10.5 10.5z" fill="#ffe14d" stroke="#1b2a35" stroke-width="1.8" stroke-linejoin="round"/><circle cx="16" cy="6" r="1.2" fill="#ffffff"/><circle cx="19.5" cy="9.5" r=".9" fill="#ffffff"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M10 5L3 12l7 7M3 12h18" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
     <symbol id="i-tools" viewBox="0 0 24 24"><path d="M4 20l9-9" stroke="#1b2a35" stroke-width="5" stroke-linecap="round"/><path d="M4 20l9-9" stroke="#ffe14d" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="8" r="5" fill="#2ee6c5" stroke="#1b2a35" stroke-width="1.8"/><circle cx="16" cy="8" r="1.8" fill="#1b2a35"/></symbol>
     <symbol id="i-castle" viewBox="0 0 24 24"><path d="M3.5 21V8h3.5v2.5h2.5V8H12v-0.5h0V8h2.5v2.5H17V8h3.5v13z" fill="#c7b8ff" stroke="#1b2a35" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 21v-5a2.5 2.5 0 0 1 5 0v5z" fill="#ff3d81" stroke="#1b2a35" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 8V2.5l4 1.6-4 1.6" fill="#ffe14d" stroke="#1b2a35" stroke-width="1.4" stroke-linejoin="round"/></symbol>
@@ -495,6 +545,7 @@
       <button type="button" class="mi" id="drawerSwitch"><svg aria-hidden="true"><use href="#i-switch"/></svg><span>Switch player</span></button>
       <button type="button" class="mi" id="btnSettings"><svg aria-hidden="true"><use href="#i-sliders"/></svg><span>Settings</span></button>
       <button type="button" class="mi" id="drawerSound" aria-pressed="true"><svg aria-hidden="true"><use href="#i-sound"/></svg><span>Sound</span><span class="state" id="soundState">On</span></button>
+      <button type="button" class="mi" id="drawerFull" hidden><svg aria-hidden="true"><use href="#i-full"/></svg><span>Full screen</span></button>
       <button type="button" class="mi" id="drawerHints"><svg aria-hidden="true"><use href="#i-hint"/></svg><span>How to play</span></button>
       <label id="debugRow" class="debug" hidden><input type="checkbox" id="hitboxes"> Hitboxes</label>
     </nav>
@@ -539,11 +590,13 @@
       <h1 id="menuTitle">Fish School</h1>
       <p class="who sr-only" id="whoLabel">Who is fishing?</p>
       <div class="profiles" id="profileList" role="radiogroup" aria-labelledby="whoLabel"></div>
+      <div class="pdialog" id="profileDialog" hidden></div>
       <div class="actions grid2">
         <button type="button" class="big" id="menuPlay"><svg class="mi-ico" aria-hidden="true"><use href="#i-play"/></svg><span>Play</span></button>
         <button type="button" class="secondary" id="menuCollection"><svg class="mi-ico" aria-hidden="true"><use href="#i-fish"/></svg><span>Aquarium</span></button>
         <button type="button" class="secondary" id="menuSettings"><svg class="mi-ico" aria-hidden="true"><use href="#i-sliders"/></svg><span>Settings</span></button>
         <button type="button" class="secondary" id="menuDress"><svg class="mi-ico" aria-hidden="true"><use href="#i-hat"/></svg><span>Dress up</span></button>
+        <button type="button" class="secondary" id="menuFull" hidden><svg class="mi-ico" aria-hidden="true"><use href="#i-full"/></svg><span>Full screen</span></button>
       </div>
     </div>
   </section>

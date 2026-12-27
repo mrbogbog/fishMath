@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   defaultTank, sanitizeTank, tankSlots, slotProgress, fitTank, setFishCount, equipTank, tankUnlocked, pickFoodKind, GROWTH_MAX,
-  createTankFish, stepTankFish, stepTank, dropFood, stepFood, tankFishBox, fishInTank, TANK_W, FLOOR_Y, MAX_SLOTS, FOOD_MAX,
+  createTankFish, stepTankFish, stepTank, dropFood, stepFood, tankFishBox, fishInTank, TANK_W, FLOOR_Y, MAX_SLOTS, FOOD_MAX, EAT_SECONDS,
 } from '../src/aquarium.js';
 import { TANK_ITEMS, TANK_SLOTS } from '../src/tank-items.js';
 import { tankSceneSvg, tankItemSvg, aquariumPanelHtml, slotsHtml, sandSvg } from '../src/aquarium-view.js';
@@ -158,11 +158,36 @@ function run(fish, species, rng, seconds, watch) {
 }
 const hungry = (extra = {}) => ({ uid: 1, speciesId: 'minnow', x: 200, y: 100, dir: 1, targetY: 100, timer: 9, phase: 0, growth: 1, meal: null, mealTimer: 0, boost: 0, vx: 0, vy: 0, ...extra });
 
+/** Step a fish over food until the meal is over (it stops for EAT_SECONDS first). */
+function dine(fish, species, ctx) {
+  const start = stepTankFish(fish, species, ctx, 0.05);
+  assert.notEqual(start.started, null, 'a meal began');
+  return stepTankFish(start.fish, species, { ...ctx, food: ctx.food.map((p) => ({ ...p, eating: true })) }, EAT_SECONDS + 0.01);
+}
+
+test('a fish stops for one piece of food at a time; the food shakes meanwhile', () => {
+  const rng = createRng(5);
+  const minnow = byId.minnow;
+  const w = tankFishBox(minnow).w;
+  const food = [{ id: 1, kind: 'food', x: 200 + w * 0.4, y: 100 }, { id: 2, kind: 'food', x: 200 + w * 0.4, y: 101 }];
+  const first = stepTank([hungry()], { minnow }, { rng, food }, 0.05);
+  assert.equal(first.food.length, 2, 'the piece is still there');
+  assert.equal(first.food.filter((p) => p.eating).length, 1, 'only one is being eaten');
+  const fish = first.fish[0];
+  const again = stepTank(first.fish, { minnow }, { rng, food: first.food }, 0.3);
+  assert.equal(again.fish[0].x, fish.x, 'the fish holds still');
+  assert.equal(again.food.filter((p) => p.eating).length, 1, 'no second piece yet');
+  const done = stepTank(again.fish, { minnow }, { rng, food: again.food }, 0.4);
+  assert.ok(done.fish[0].growth > 1, 'it grew once the meal was over');
+  assert.equal(done.food.length, 1);
+  assert.equal(stepFood([{ id: 3, y: 50, eating: true, age: 0, seed: 0 }], 1)[0].y, 50, 'food being eaten does not move');
+});
+
 test('after fish food a fish just keeps swimming (no dive to the bottom)', () => {
   const rng = createRng(21);
   const minnow = byId.minnow;
   const food = [{ id: 1, kind: 'food', x: 200 + tankFishBox(minnow).w * 0.4, y: 100 }];
-  let fish = stepTankFish(hungry(), minnow, { rng, food }, 0.05).fish;
+  let fish = dine(hungry(), minnow, { rng, food }).fish;
   assert.ok(fish.growth > 1);
   assert.equal(fish.meal ?? null, null);
   const y0 = fish.y;
@@ -177,7 +202,7 @@ test('fish are keen and have a generous mouth: food a little way off is eaten, a
   const { w } = tankFishBox(minnow);
   // Food ahead and a little below the mouth is eaten at once.
   const near = [{ id: 1, kind: 'food', x: 200 + w * 0.5 + 12, y: 112 }];
-  assert.equal(stepTankFish(hungry(), minnow, { rng, food: near }, 0.05).eaten, 1);
+  assert.equal(stepTankFish(hungry(), minnow, { rng, food: near }, 0.05).started, 1);
   // Far food: the fish covers more than three times its cruising distance.
   const far = [{ id: 2, kind: 'food', x: 330, y: 100 }];
   const moved = stepTankFish(hungry(), minnow, { rng, food: far }, 1).fish.x - 200;
@@ -189,7 +214,7 @@ test('fish food keeps making a fish grow, up to a limit', () => {
   const minnow = byId.minnow;
   let fish = hungry({ growth: GROWTH_MAX * 0.95 });
   const food = [{ id: 1, kind: 'food', x: 200 + tankFishBox(minnow, fish.growth).w * 0.4, y: 100 }];
-  fish = stepTankFish(fish, minnow, { rng, food }, 0.05).fish;
+  fish = dine(fish, minnow, { rng, food }).fish;
   assert.equal(fish.growth, GROWTH_MAX);
 });
 
@@ -197,7 +222,7 @@ test('coffee: twelve times faster for five seconds, bouncing off every wall', ()
   const rng = createRng(8);
   const minnow = byId.minnow;
   const food = [{ id: 1, kind: 'coffee', x: 200 + tankFishBox(minnow).w * 0.4, y: 100 }];
-  let fish = stepTankFish(hungry(), minnow, { rng, food }, 0.05).fish;
+  let fish = dine(hungry(), minnow, { rng, food }).fish;
   assert.ok(fish.boost > 4.9, 'boosted for five seconds');
   assert.equal(fish.growth, 1, 'coffee does not make it grow');
   const base = minnow.swim.speed * 0.45;

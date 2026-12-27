@@ -1,0 +1,16 @@
+{
+  "name": "Fish School",
+  "short_name": "Fish School",
+  "description": "A fishing math game for kids.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#1b0b3a",
+  "theme_color": "#1b0b3a",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

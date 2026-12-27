@@ -15,7 +15,7 @@ import { sanitizeSettings, generatorSettings, shouldSuggestBreak, LEVELS } from 
 import { recordCatch, markAllSeen, emptyCollection } from './collection.js';
 import { aquariumShellHtml, slotsHtml, pillHtml, aquariumTabsHtml, aquariumPanelHtml, tankSceneSvg, tankItemSvg } from './aquarium-view.js';
 import { frameLayout, frameSvg } from './tank-frames.js';
-import { TANK_W, fitTank, setFishCount, equipTank, tankSlots, slotProgress, fishInTank, tankUnlocked, createTankFish, stepTank, stepFood, dropFood, pickFoodKind, tankFishBox, TANK_PX_PER_UNIT } from './aquarium.js';
+import { TANK_W, TANK_H, FLOOR_Y, fitTank, setFishCount, equipTank, tankSlots, slotProgress, fishInTank, tankUnlocked, createTankFish, stepTank, stepFood, dropFood, pickFoodKind, tankFishBox, TANK_PX_PER_UNIT } from './aquarium.js';
 import { createStore } from './storage.js';
 import { addPlayTime, recordAnswer, sanitizeName, defaultName, emptyStats, parentChallenge, updateProfile, defaultProfile } from './profiles.js';
 import { statsHtml } from './stats-view.js';
@@ -197,68 +197,15 @@ const HOLD_DELETE_MS = 1500; // how long to hold the delete button
 function renderProfiles(editId = null, gradeId = null) {
   const list = $('profileList');
   list.innerHTML = '';
+  let dialogFor = null;
+  $('profileDialog').hidden = true;
+  $('profileDialog').innerHTML = '';
   for (const p of state.profiles) {
     const live = p.id === activeId ? { ...p, name: profileName, collection, look, grade } : p;
     const fish = Object.keys(live.collection.counts).length;
     const col = document.createElement('div');
     col.className = 'prow';
-    if (p.id === editId) {
-      const input = document.createElement('input');
-      input.type = 'text';
-      input.maxLength = 12;
-      input.value = live.name;
-      input.autocomplete = 'off';
-      input.setAttribute('aria-label', `New name for ${live.name}`);
-      const save = document.createElement('button');
-      save.type = 'button';
-      save.className = 'pbtn';
-      save.textContent = 'Save';
-      const cancel = document.createElement('button');
-      cancel.type = 'button';
-      cancel.className = 'pbtn secondary';
-      cancel.textContent = 'Cancel';
-      const commit = () => { renamePlayer(p.id, input.value); renderProfiles(); focusProfile(p.id, '.pencil'); };
-      save.addEventListener('click', commit);
-      cancel.addEventListener('click', () => { renderProfiles(); focusProfile(p.id, '.pencil'); });
-      input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); commit(); }
-        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel.click(); }
-      });
-      col.append(input, save, cancel);
-      list.append(col);
-      input.focus();
-      input.select();
-      continue;
-    }
-    if (p.id === gradeId) {
-      const box = document.createElement('div');
-      box.className = 'gradepick';
-      box.setAttribute('role', 'group');
-      box.setAttribute('aria-label', `Grade for ${live.name}`);
-      box.innerHTML = `<div class="gp-title">Grade for ${live.name.replace(/[<>&]/g, '')}</div>`;
-      for (const g of GRADES) {
-        const gb = document.createElement('button');
-        gb.type = 'button';
-        gb.className = `gp${live.grade === g.id ? ' on' : ''}`;
-        gb.textContent = g.short;
-        gb.setAttribute('aria-label', g.label);
-        gb.setAttribute('aria-pressed', String(live.grade === g.id));
-        gb.title = g.label;
-        gb.addEventListener('click', () => { setPlayerGrade(p.id, g.id); renderProfiles(); focusProfile(p.id, '.scholar'); });
-        box.append(gb);
-      }
-      const done = document.createElement('button');
-      done.type = 'button';
-      done.className = 'gp-cancel secondary';
-      done.textContent = 'Cancel';
-      done.addEventListener('click', () => { renderProfiles(); focusProfile(p.id, '.scholar'); });
-      box.append(done);
-      box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done.click(); } });
-      col.append(box);
-      list.append(col);
-      box.querySelector('.gp.on, .gp')?.focus();
-      continue;
-    }
+    if (p.id === editId || p.id === gradeId) dialogFor = { p, live, rename: p.id === editId };
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'profile secondary';
@@ -307,6 +254,72 @@ function renderProfiles(editId = null, gradeId = null) {
     col.append(b, tools);
     list.append(col);
   }
+  if (dialogFor) openProfileDialog(dialogFor);
+}
+/** Rename or grade-level pop-up: centered over the menu, so there is room on a phone. */
+function openProfileDialog({ p, live, rename }) {
+  const dlg = $('profileDialog');
+  const box = document.createElement('div');
+  box.className = 'pdialog-box';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  const back = () => { renderProfiles(); focusProfile(p.id, rename ? '.pencil' : '.scholar'); };
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'pbtn secondary';
+  cancel.textContent = 'Cancel';
+  cancel.addEventListener('click', back);
+  let first;
+  if (rename) {
+    box.setAttribute('aria-label', `New name for ${live.name}`);
+    const title = document.createElement('div');
+    title.className = 'gp-title';
+    title.textContent = 'What is your name?';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.maxLength = 12;
+    input.value = live.name;
+    input.autocomplete = 'off';
+    input.setAttribute('aria-label', `New name for ${live.name}`);
+    const save = document.createElement('button');
+    save.type = 'button';
+    save.className = 'pbtn';
+    save.textContent = 'Save';
+    const commit = () => { renamePlayer(p.id, input.value); back(); };
+    save.addEventListener('click', commit);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); commit(); }
+    });
+    box.append(title, input, save, cancel);
+    first = input;
+  } else {
+    box.setAttribute('aria-label', `Grade for ${live.name}`);
+    const title = document.createElement('div');
+    title.className = 'gp-title';
+    title.textContent = `Grade for ${live.name}`;
+    const grid = document.createElement('div');
+    grid.className = 'gradepick';
+    grid.setAttribute('role', 'group');
+    for (const g of GRADES) {
+      const gb = document.createElement('button');
+      gb.type = 'button';
+      gb.className = `gp${live.grade === g.id ? ' on' : ''}`;
+      gb.textContent = g.short;
+      gb.setAttribute('aria-label', g.label);
+      gb.setAttribute('aria-pressed', String(live.grade === g.id));
+      gb.title = g.label;
+      gb.addEventListener('click', () => { setPlayerGrade(p.id, g.id); back(); });
+      grid.append(gb);
+    }
+    box.append(title, grid, cancel);
+    first = grid.querySelector('.gp.on, .gp');
+  }
+  box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); back(); } });
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) back(); }, { once: true });
+  dlg.append(box);
+  dlg.hidden = false;
+  first?.focus();
+  if (rename) first?.select();
 }
 /** Set a player's grade. It also sets that player's starting math level and operations (a parent can change them later). */
 function setPlayerGrade(id, g) {
@@ -513,6 +526,13 @@ function renderAqPanel(focus = null) {
   if (focus) $('aquariumBody').querySelector(focus)?.focus();
 }
 /** Make the swimmers match the fish counts: keep the ones already swimming, add or remove the rest. */
+/** The floor of the tank in model units. A tall (portrait) tank has more water above the same sand, so fish get more room to swim. */
+function tankFloor() {
+  const el = $('tank');
+  if (!el || !el.clientWidth) return FLOOR_Y;
+  const height = (el.clientHeight / el.clientWidth) * TANK_W;
+  return Math.max(FLOOR_Y, height - (TANK_H - FLOOR_Y));
+}
 function syncTankFish() {
   const keep = [];
   const seen = {};
@@ -522,7 +542,7 @@ function syncTankFish() {
   }
   const missing = {};
   for (const [id, n] of Object.entries(tank.fish)) if (n > (seen[id] ?? 0) && n - Math.min(seen[id] ?? 0, n) > 0) missing[id] = n - Math.min(seen[id] ?? 0, n);
-  const added = createTankFish({ ...tank, fish: missing }, speciesOf(), rng).map((f) => ({ ...f, uid: ++tankUid }));
+  const added = createTankFish({ ...tank, fish: missing }, speciesOf(), rng, tankFloor()).map((f) => ({ ...f, uid: ++tankUid }));
   tankFish = [...keep, ...added];
   for (const [uid, el] of tankEls) {
     if (!tankFish.some((f) => f.uid === uid)) {
@@ -590,13 +610,13 @@ function paintTank() {
       layer.append(el);
       foodEls.set(p.id, el);
     }
+    el.classList.toggle('eaten', !!p.eating); // shakes while a fish is eating it
     el.style.transform = `translate(${p.x * k}px, ${p.y * k}px)`;
   }
   for (const [id, el] of foodEls) {
     if (!tankFood.some((p) => p.id === id)) {
       foodEls.delete(id);
-      el.classList.add('eaten'); // a short shake, then it is gone
-      setTimeout(() => el.remove(), 600);
+      el.remove();
     }
   }
 }
@@ -604,8 +624,9 @@ function tankFrame(ts) {
   if (screen !== 'aquarium') return;
   const dt = tankLast ? Math.min(0.05, (ts - tankLast) / 1000) : 0;
   tankLast = ts;
-  tankFood = stepFood(tankFood, dt);
-  const next = stepTank(tankFish, speciesOf(), { rng, food: tankFood }, dt);
+  const floorY = tankFloor();
+  tankFood = stepFood(tankFood, dt, floorY);
+  const next = stepTank(tankFish, speciesOf(), { rng, food: tankFood, floorY }, dt);
   tankFish = next.fish;
   tankFood = next.food;
   if (!settings.seenFeedTip && tankFish.some((f) => f.growth > 1)) {
@@ -728,6 +749,29 @@ $('screen-menu').addEventListener('click', (e) => {
 });
 $('menuCollection').addEventListener('click', () => openAquarium());
 $('menuDress').addEventListener('click', () => openFrom('customize'));
+
+// Full screen (Android, desktop and iPad; iPhone Safari has no such API, so there the game can be added to the Home Screen instead).
+const fsRoot = document.documentElement;
+const fsRequest = fsRoot.requestFullscreen ?? fsRoot.webkitRequestFullscreen;
+const fsActive = () => Boolean(document.fullscreenElement ?? document.webkitFullscreenElement);
+function toggleFullscreen() {
+  if (fsActive()) (document.exitFullscreen ?? document.webkitExitFullscreen)?.call(document);
+  else {
+    const r = fsRequest?.call(fsRoot, { navigationUI: 'hide' });
+    r?.catch?.(() => {});
+  }
+}
+function paintFullscreen() {
+  const label = fsActive() ? 'Exit full screen' : 'Full screen';
+  for (const id of ['drawerFull', 'menuFull']) {
+    const b = $(id);
+    b.hidden = !fsRequest;
+    b.querySelector('span').textContent = label;
+  }
+}
+for (const id of ['drawerFull', 'menuFull']) $(id).addEventListener('click', toggleFullscreen);
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, paintFullscreen);
+paintFullscreen();
 $('chip').addEventListener('click', () => openAquarium('collection'));
 $('menuSettings').addEventListener('click', openSettingsGated);
 
