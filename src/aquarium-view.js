@@ -116,13 +116,13 @@ const ico = (id) => `<svg aria-hidden="true" width="20" height="20"><use href="#
 
 /** The fixed frame of the screen: the tank fills it, with a few buttons over the corners and an edit sheet that slides up. */
 export function aquariumShellHtml() {
-  return '<div class="tank-frame" id="tankFrame"><div class="tank" id="tank" tabindex="0" role="group" aria-label="Your fish tank. Click it to drop fish food.">'
-    + '<div id="tankScene"></div><div id="tankFish"></div></div><div class="frame-art" id="frameArt" aria-hidden="true"></div>'
-    + '<p class="aq-hint tutor" id="aqHint" hidden></p>'
-    + '</div>'
-    + '<div class="aq-hud"><button type="button" class="aq-pill" id="aqPill" aria-controls="aqSheet" aria-label="Fish in the tank. Open the tank editor"></button>'
+  return '<div class="aq-hud"><button type="button" class="aq-pill" id="aqPill" aria-controls="aqSheet" aria-label="Fish in the tank. Open the tank editor"></button>'
     + `<div class="aq-btns"><button type="button" id="aqEdit" aria-expanded="false" aria-controls="aqSheet">${ico('i-castle')}<span>Edit tank</span></button>`
     + `<button type="button" class="secondary" id="aquariumDone"><svg aria-hidden="true" width="20" height="20"><use href="#i-rod"/></svg><span>Back to fishing</span></button></div></div>`
+    + '<div class="aq-stage" id="aqStage"><div class="tank-frame" id="tankFrame"><div class="tank" id="tank" tabindex="0" role="group" aria-label="Your fish tank. Click it to drop fish food.">'
+    + '<div id="tankScene"></div><div id="tankFish"></div></div><div class="frame-art" id="frameArt" aria-hidden="true"></div>'
+    + '<p class="aq-hint tutor" id="aqHint" hidden></p>'
+    + '</div></div>'
     + '<div class="aq-sheet" id="aqSheet" role="region" aria-label="Edit your tank" hidden>'
     + '<div class="aq-sheet-head"><div id="aqSlots"></div>'
     + `<div class="aq-head-btns"><button type="button" id="aqSheetClose">${ico('i-check')}<span>Done</span></button>`

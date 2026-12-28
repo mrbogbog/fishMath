@@ -2,6 +2,7 @@
 // All game rules live in world.js, hook.js, swim.js, fight.js, fight-session.js, questions.js,
 // settings.js, collection.js and storage.js; this file only wires them to the page.
 
+import { VERSION } from './version.js';
 import { createWorld, refitDepth, stepWorld, hookedFish, releaseFish, catchFish } from './world.js';
 import { createSession, stepSession, chooseAnswer, isLocked, isDraining, isSessionDone, streakCheer } from './fight-session.js';
 import { createGenerator } from './questions.js';
@@ -175,6 +176,7 @@ function showScreen(name) {
   if (name === 'gate') startGate();
   screen = name;
   for (const id of SCREEN_IDS) $(`screen-${id}`).hidden = id !== name;
+  if (name === 'aquarium') applyFrame(); // now it is visible, the frame can be fitted to the window
   // While a screen is open the rest of the page is inert, so keyboard focus and screen readers stay in the dialog.
   for (const el of document.querySelectorAll('#stage')) el.inert = Boolean(name);
   speaker.cancel();
@@ -553,14 +555,26 @@ function syncTankFish() {
 }
 /** Put the chosen glass frame around the tank (the water sits in a window inside it). */
 function applyFrame() {
-  const lay = frameLayout(tank.items.frame);
+  // Fit the whole frame into the space under the buttons. A tall space (a phone held upright) gets taller water, with the border keeping its size.
+  const stage = $('aqStage');
+  const flat = frameLayout(tank.items.frame);
+  let extra = 0;
+  if (stage?.clientWidth && stage.clientHeight) extra = Math.min(250 * 2.5, Math.max(0, flat.W / (stage.clientWidth / stage.clientHeight) - flat.H));
+  const lay = frameLayout(tank.items.frame, extra);
   const box = $('tankFrame');
   box.style.setProperty('--fw', lay.W);
   box.style.setProperty('--fh', lay.H);
   box.style.setProperty('--wt', lay.top);
   Object.assign($('tank').style, { left: `${lay.left}%`, top: `${lay.top}%`, width: `${lay.width}%`, height: `${lay.height}%` });
-  $('frameArt').innerHTML = frameSvg(lay.id, { uid: 'main' });
+  $('frameArt').innerHTML = frameSvg(lay.id, { uid: 'main', extra });
 }
+// The tank follows the window: turning the phone or resizing the window refits the frame.
+let frameRefit = 0;
+window.addEventListener('resize', () => {
+  if (screen !== 'aquarium') return;
+  cancelAnimationFrame(frameRefit);
+  frameRefit = requestAnimationFrame(applyFrame);
+});
 function renderAquarium() {
   tank = fitTank(tank, tankRules());
   $('aquariumBody').innerHTML = aquariumShellHtml();
@@ -611,7 +625,10 @@ function paintTank() {
       foodEls.set(p.id, el);
     }
     el.classList.toggle('eaten', !!p.eating); // shakes while a fish is eating it
-    el.style.transform = `translate(${p.x * k}px, ${p.y * k}px)`;
+    // Food and coffee are sized in tank units, so they grow and shrink with the tank like the fish do.
+    const size = p.kind === 'coffee' ? COFFEE_UNITS * k : Math.max(5, FOOD_UNITS * k);
+    el.style.width = el.style.height = `${size}px`;
+    el.style.transform = `translate(${p.x * k - size / 2}px, ${p.y * k - size / 2}px)`;
   }
   for (const [id, el] of foodEls) {
     if (!tankFood.some((p) => p.id === id)) {
@@ -620,6 +637,8 @@ function paintTank() {
     }
   }
 }
+const FOOD_UNITS = 4; // a pinch of food is this wide in tank units
+const COFFEE_UNITS = 17;
 function tankFrame(ts) {
   if (screen !== 'aquarium') return;
   const dt = tankLast ? Math.min(0.05, (ts - tankLast) / 1000) : 0;
@@ -749,6 +768,7 @@ $('screen-menu').addEventListener('click', (e) => {
 });
 $('menuCollection').addEventListener('click', () => openAquarium());
 $('menuDress').addEventListener('click', () => openFrom('customize'));
+$('versionLabel').textContent = `v${VERSION}`;
 
 // Full screen (Android, desktop and iPad; iPhone Safari has no such API, so there the game can be added to the Home Screen instead).
 const fsRoot = document.documentElement;

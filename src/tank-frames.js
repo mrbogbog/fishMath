@@ -11,15 +11,15 @@
 const n = (v) => Math.round(v * 100) / 100;
 const INK = '#1b2a35';
 const WATER_W = 400;
-const WATER_H = 250;
+const WATER_H = 250; // the usual water height; a tall (portrait) screen stretches it (see frameLayout)
 
 /** A ring: the outer rounded rectangle with the water window cut out of it. */
 function ring(c, { rOut = 20, rIn = 6, inset = 0, fill, stroke = 'none', sw = 0, extra = '' }) {
   const rect = (x, y, w, h, r) => `M ${n(x + r)} ${n(y)} H ${n(x + w - r)} Q ${n(x + w)} ${n(y)} ${n(x + w)} ${n(y + r)} V ${n(y + h - r)} Q ${n(x + w)} ${n(y + h)} ${n(x + w - r)} ${n(y + h)} H ${n(x + r)} Q ${n(x)} ${n(y + h)} ${n(x)} ${n(y + h - r)} V ${n(y + r)} Q ${n(x)} ${n(y)} ${n(x + r)} ${n(y)} Z`;
-  const d = `${rect(inset, inset, c.W - inset * 2, c.H - inset * 2, rOut)} ${rect(c.l, c.t, WATER_W, WATER_H, rIn)}`;
+  const d = `${rect(inset, inset, c.W - inset * 2, c.H - inset * 2, rOut)} ${rect(c.l, c.t, WATER_W, c.wh, rIn)}`;
   return `<path d="${d}" fill="${fill}" fill-rule="evenodd" stroke="${stroke}" stroke-width="${sw}" ${extra}/>`;
 }
-const windowRect = (c, r, stroke, sw, extra = '') => `<rect x="${c.l}" y="${c.t}" width="${WATER_W}" height="${WATER_H}" rx="${r}" fill="none" stroke="${stroke}" stroke-width="${sw}" ${extra}/>`;
+const windowRect = (c, r, stroke, sw, extra = '') => `<rect x="${c.l}" y="${c.t}" width="${WATER_W}" height="${c.wh}" rx="${r}" fill="none" stroke="${stroke}" stroke-width="${sw}" ${extra}/>`;
 const grad = (id, stops, vertical = true, extra = '') =>
   `<linearGradient id="${id}" x1="0" y1="0" x2="${vertical ? 0 : 1}" y2="${vertical ? 1 : 1}" ${extra}>${stops.map(([o, col]) => `<stop offset="${o}" stop-color="${col}"/>`).join('')}</linearGradient>`;
 const glow = (id, dev) => `<filter id="${id}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${dev}"/></filter>`;
@@ -45,12 +45,12 @@ export const FRAMES = [
       + ring(c, { rOut: 24, rIn: 8, fill: `url(#${c.id}g)`, stroke: '#3a3a58', sw: 3 })
       + windowRect(c, 8, '#000000', 4) + windowRect(c, 8, 'rgba(255,255,255,.18)', 1.5, `transform="translate(0 -1)"`)
       + `<rect x="${c.l + 8}" y="6" width="110" height="5" rx="2.5" fill="rgba(255,255,255,.35)"/><rect x="${c.W - c.l - 36}" y="${c.H - 12}" width="30" height="5" rx="2.5" fill="rgba(255,255,255,.22)"/>`
-      + `<path d="${poly([c.l, c.t], [c.l + 150, c.t], [c.l + 60, c.t + WATER_H], [c.l, c.t + WATER_H])}" fill="#ffffff" opacity=".07"/>` },
+      + `<path d="${poly([c.l, c.t], [c.l + 150, c.t], [c.l + 60, c.t + c.wh], [c.l, c.t + c.wh])}" fill="#ffffff" opacity=".07"/>` },
   // B: smoked glass with metal corner brackets
   { id: 'smoked', name: 'Smoked Glass', stars: 2, pad: { l: 18, t: 18, r: 18, b: 18 },
     draw: (c) => `<defs>${grad(`${c.id}g`, [[0, '#3c3c56'], [1, '#0a0a14']], true, 'gradientTransform="rotate(30 .5 .5)"')}</defs>`
       + ring(c, { rOut: 16, rIn: 4, fill: `url(#${c.id}g)`, stroke: '#8a8aa8', sw: 4, inset: 2 }) + windowRect(c, 4, '#05050c', 3)
-      + Array.from({ length: 14 }, (_, i) => `<path d="M ${c.l + i * 34 - 20} ${c.t + WATER_H} L ${c.l + i * 34 + 30} ${c.t}" stroke="#ffffff" stroke-width="9" opacity=".05"/>`).join('')
+      + Array.from({ length: 14 }, (_, i) => `<path d="M ${c.l + i * 34 - 20} ${c.t + c.wh} L ${c.l + i * 34 + 30} ${c.t}" stroke="#ffffff" stroke-width="9" opacity=".05"/>`).join('')
       + [[c.l - 2, c.t - 2, 1, 1], [c.W - c.r + 2, c.t - 2, -1, 1], [c.l - 2, c.H - c.b + 2, 1, -1], [c.W - c.r + 2, c.H - c.b + 2, -1, -1]]
         .map(([x, y, sx, sy]) => `<path d="M ${x} ${y + sy * 34} V ${y + sy * 10} Q ${x} ${y} ${x + sx * 10} ${y} H ${x + sx * 34}" fill="none" stroke="#cfd0e6" stroke-width="6" stroke-linecap="round"/>`).join('') },
   // C: the hood with an LED light bar, and the heavy base
@@ -84,7 +84,7 @@ export const FRAMES = [
       const planks = Array.from({ length: 6 }, (_, i) => `<path d="M 2 ${6 + i * 6.6} H ${c.W - 2}" stroke="#4a2c14" stroke-width="1.4" opacity=".6"/>`).join('')
         + Array.from({ length: 7 }, (_, i) => `<path d="M ${2 + i * 14} ${c.H - 22} v 18" stroke="#4a2c14" stroke-width="1.3" opacity=".5"/>`).join('');
       const rivets = (xs, y) => xs.map((x) => dot(x, y, 2.6, '#cfd0e6', 1.2)).join('');
-      const rope = `<path d="M ${c.l} ${c.t - 3} H ${c.l + WATER_W}" stroke="#e8d3a0" stroke-width="6" stroke-dasharray="6 4" stroke-linecap="butt"/><path d="M ${c.l} ${c.t + WATER_H + 3} H ${c.l + WATER_W}" stroke="#e8d3a0" stroke-width="6" stroke-dasharray="6 4"/><path d="M ${c.l - 3} ${c.t} V ${c.t + WATER_H}" stroke="#e8d3a0" stroke-width="6" stroke-dasharray="6 4"/><path d="M ${c.l + WATER_W + 3} ${c.t} V ${c.t + WATER_H}" stroke="#e8d3a0" stroke-width="6" stroke-dasharray="6 4"/>`;
+      const rope = `<path d="M ${c.l} ${c.t - 3} H ${c.l + WATER_W}" stroke="#e8d3a0" stroke-width="6" stroke-dasharray="6 4" stroke-linecap="butt"/><path d="M ${c.l} ${c.t + c.wh + 3} H ${c.l + WATER_W}" stroke="#e8d3a0" stroke-width="6" stroke-dasharray="6 4"/><path d="M ${c.l - 3} ${c.t} V ${c.t + c.wh}" stroke="#e8d3a0" stroke-width="6" stroke-dasharray="6 4"/><path d="M ${c.l + WATER_W + 3} ${c.t} V ${c.t + c.wh}" stroke="#e8d3a0" stroke-width="6" stroke-dasharray="6 4"/>`;
       const hole = (x, y) => `${dot(x, y, 13, '#b8863b', 2.4)}${dot(x, y, 8.5, '#1b3a5a', 1.8)}<path d="M ${x - 5} ${y - 3} q 4 -4 8 -1" stroke="#ffffff" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".8"/>`;
       const skull = `<g transform="translate(${c.W / 2} 16)"><path d="M -22 -8 L 22 8 M 22 -8 L -22 8" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M -22 -8 L 22 8 M 22 -8 L -22 8" stroke="#f1ead8" stroke-width="3.6" stroke-linecap="round"/><path d="M -10 6 L -10 -6 Q -12 -16 0 -17 Q 12 -16 10 -6 L 10 6 Z" fill="#f1ead8" stroke="${INK}" stroke-width="2"/>${dot(-4.5, -6, 2.8, INK, 0)}${dot(4.5, -6, 2.8, INK, 0)}<path d="M -1.5 0 H 1.5 L 0 3 Z" fill="${INK}"/></g>`;
       return ring(c, { rOut: 12, rIn: 3, fill: '#8a4f22', stroke: INK, sw: 3, inset: 2 }) + planks + rope + windowRect(c, 3, '#3b1f0c', 3)
@@ -121,21 +121,22 @@ export const FRAMES = [
 export const findFrame = (id) => FRAMES.find((f) => f.id === id) ?? null;
 
 /** Where the water sits inside a frame, and how big the whole thing is (tank units). */
-export function frameLayout(id) {
+export function frameLayout(id, extra = 0) {
   const f = findFrame(id) ?? FRAMES[0];
   const { l, t, r, b } = f.pad;
+  const wh = WATER_H + Math.max(0, extra); // `extra` makes the water taller, for tall screens; the border keeps its size
   const W = WATER_W + l + r;
-  const H = WATER_H + t + b;
-  return { id: f.id, W, H, l, t, r, b, left: (l / W) * 100, top: (t / H) * 100, width: (WATER_W / W) * 100, height: (WATER_H / H) * 100 };
+  const H = wh + t + b;
+  return { id: f.id, W, H, wh, l, t, r, b, left: (l / W) * 100, top: (t / H) * 100, width: (WATER_W / W) * 100, height: (wh / H) * 100 };
 }
 
 /** The frame as an SVG. With `water`, the water is painted inside it too (for tiles and previews). */
-export function frameSvg(id, { water = false, uid = id } = {}) {
+export function frameSvg(id, { water = false, uid = id, extra = 0 } = {}) {
   const f = findFrame(id) ?? FRAMES[0];
-  const lay = frameLayout(f.id);
+  const lay = frameLayout(f.id, extra);
   const c = { ...lay, id: `fr-${uid}` };
   const bg = water
-    ? `<defs><linearGradient id="${c.id}w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ee0ff"/><stop offset=".6" stop-color="#2b7bff"/><stop offset="1" stop-color="#4b2bd9"/></linearGradient></defs><rect x="${lay.l}" y="${lay.t}" width="${WATER_W}" height="${WATER_H}" fill="url(#${c.id}w)"/>`
+    ? `<defs><linearGradient id="${c.id}w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ee0ff"/><stop offset=".6" stop-color="#2b7bff"/><stop offset="1" stop-color="#4b2bd9"/></linearGradient></defs><rect x="${lay.l}" y="${lay.t}" width="${WATER_W}" height="${lay.wh}" fill="url(#${c.id}w)"/>`
     : '';
   return `<svg viewBox="0 0 ${lay.W} ${lay.H}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${f.name} frame">${bg}${f.draw(c)}</svg>`;
 }

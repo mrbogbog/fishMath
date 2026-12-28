@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { questionSpeechPlan, rankVoices, createSpeaker } from '../src/speech.js';
@@ -117,4 +118,10 @@ test('new settings: the feeding hint flag and the voice name', () => {
   assert.equal(sanitizeSettings({ voice: 'Samantha' }).voice, 'Samantha');
   assert.equal(sanitizeSettings({ voice: 5 }).voice, '');
   assert.equal(sanitizeSettings({ voice: '<b>x</b>' }).voice.includes('<'), false);
+});
+
+test('the version shown on the menu matches package.json', async () => {
+  const { VERSION } = await import('../src/version.js');
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));
+  assert.equal(VERSION, pkg.version);
 });

@@ -59,7 +59,9 @@
     #choices.four { display: grid; grid-template-columns: 1fr 1fr; }
     .choice { position: relative; font-size: 10cqmin; font-weight: 900; border-radius: 4.5cqmin; background: #ffffff; color: #1b0b3a; border: 1cqmin solid #1b0b3a; box-shadow: 0 1.3cqmin 0 #0d0520; min-height: 16cqmin; padding: 0; }
     #panel.done #choices { opacity: 0.35; pointer-events: none; }
-    .choice:hover:not(:disabled) { background: #fff7b8; border-color: #ffe14d; }
+    /* Touch screens keep "hover" on whatever sits under the last tap, which made the next question's answer look highlighted. Only real pointers get the hover color. */
+    .choice:hover, .choice:active { background: #ffffff; border-color: #1b2a35; border-color: #1b0b3a; }
+    @media (hover: hover) { .choice:hover:not(:disabled) { background: #fff7b8; border-color: #ffe14d; } }
     .choice .key { position: absolute; top: 0.8cqmin; left: 1.6cqmin; font-size: 3.4cqmin; font-weight: 600; opacity: 0.6; }
     .choice.locked { background: #6b5a9e; color: #ffffff; border-color: #4a3b7a; box-shadow: none; animation: shake 0.35s; text-decoration: line-through; }
     .choice.hint { background: #ffe14d; border-color: #ff9f1c; box-shadow: 0 0 0 1.2cqmin #ffffff; }
@@ -145,8 +147,10 @@
 
     /* Aquarium: a full-screen change. The tank fills the window; edit options live in a sheet. */
     .aq-screen { padding: 0; align-items: stretch; background: #0d0520; overflow: hidden; }
-    .aq-full { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
-    .tank-frame { --fw: 440; --fh: 290; position: relative; aspect-ratio: var(--fw) / var(--fh); width: min(100vw, calc(100vh * var(--fw) / var(--fh))); max-height: 100%; }
+    .aq-full { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; }
+    .aq-stage { position: relative; flex: 1 1 0; min-height: 0; width: 100%; container-type: size; display: grid; place-items: center; }
+    /* The whole frame always fits the space under the buttons, whatever the window shape (see applyFrame in game.js). */
+    .tank-frame { --fw: 440; --fh: 290; position: relative; aspect-ratio: var(--fw) / var(--fh); width: min(100cqw, calc(100cqh * var(--fw) / var(--fh))); }
     .tank { position: absolute; left: 4.5%; top: 6.9%; width: 90.9%; height: 86.2%; overflow: hidden; background: #2b7bff; cursor: pointer; touch-action: manipulation; }
     .frame-art { position: absolute; inset: 0; pointer-events: none; }
     .frame-art svg { display: block; width: 100%; height: 100%; }
@@ -156,24 +160,15 @@
     .tank-fish { position: absolute; left: 0; top: 0; will-change: transform; }
     .tank-fish svg { display: block; width: 100%; height: 100%; }
     .tank-fish.zoom { filter: drop-shadow(0 0 6px #ffe14d); }
-    .food { position: absolute; left: 0; top: 0; margin: -5px 0 0 -5px; width: 10px; height: 10px; border-radius: 50%; background: #ffb347; border: 1.5px solid #1b2a35; }
-    .food.coffee { width: 44px; height: 44px; border: 0; border-radius: 0; background: none; margin: -22px 0 0 -22px; }
+    .food { position: absolute; left: 0; top: 0; width: 10px; height: 10px; border-radius: 50%; background: #ffb347; border: 1.5px solid #1b2a35; }
+    .food.coffee { border: 0; border-radius: 0; background: none; }
     .food.eaten { animation: eatshake 0.12s ease-in-out infinite; }
     @keyframes eatshake { 0%, 100% { translate: 0 -4px; } 50% { translate: 0 4px; } }
     @media (prefers-reduced-motion: reduce) { .food.eaten { animation: none; } }
-    /* Portrait: the tank stretches to the full height (more water above the same sand); the decorative frame steps aside. */
-    @media (max-aspect-ratio: 1 / 1) {
-      .tank-frame { width: 100%; height: 100%; aspect-ratio: auto; --wt: 0; }
-      .tank-frame .tank { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; }
-      .frame-art { display: none; }
-      .tank-frame .aq-hint.tutor { top: 112px; }
-      #aqPill { white-space: nowrap; }
-    }
     .aq-head-btns { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
     .food.coffee svg { display: block; width: 100%; height: 100%; }
-    .aq-hud { position: absolute; inset: 0; pointer-events: none; display: flex; justify-content: space-between; align-items: flex-start; padding: 12px max(12px, env(safe-area-inset-left)); gap: 10px; }
-    .aq-hud > * { pointer-events: auto; }
-    .aq-pill { cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 22px; background: #2d1463; color: #ffffff; border: 3px solid #ffffff; box-shadow: 0 4px 0 #0d0520; font-size: 18px; }
+    .aq-hud { position: relative; z-index: 3; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); gap: 10px; }
+    .aq-pill { white-space: nowrap; cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 22px; background: #2d1463; color: #ffffff; border: 3px solid #ffffff; box-shadow: 0 4px 0 #0d0520; font-size: 18px; }
     .aq-pill b { color: #ffe14d; }
     .aq-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
     .aq-btns button, .aq-sheet-head button { display: flex; align-items: center; gap: 8px; }
@@ -488,6 +483,7 @@
     }
     #drawer .mi[hidden], #menuFull[hidden] { display: none; }
     #menuFull { grid-column: 1 / -1; }
+    .version { position: fixed; right: max(10px, env(safe-area-inset-right)); bottom: max(6px, env(safe-area-inset-bottom)); margin: 0; font-size: 12px; font-weight: 800; color: #d7c6ff; opacity: 0.8; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -599,6 +595,7 @@
         <button type="button" class="secondary" id="menuFull" hidden><svg class="mi-ico" aria-hidden="true"><use href="#i-full"/></svg><span>Full screen</span></button>
       </div>
     </div>
+    <p class="version" id="versionLabel"></p>
   </section>
 
   <section class="screen" role="dialog" aria-modal="true" id="screen-gate" hidden aria-labelledby="gateTitle">
